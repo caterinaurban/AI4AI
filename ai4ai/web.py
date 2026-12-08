@@ -188,17 +188,40 @@ def _run(nn, key, ranges):
 def analyze(source, opts_json='{}'):
     opts = json.loads(opts_json) if isinstance(opts_json, str) else (opts_json or {})
     nn = parse(source)
-    lo, hi = (float(x) for x in opts.get('box', [0.0, 1.0]))
-    if lo > hi:
-        raise ValueError('the input domain [%g, %g] is empty' % (lo, hi))
-    eps = float(opts.get('epsilon', 0.1))
-    given = opts.get('center') or {}
-    center = {v: float(given.get(v, (lo + hi) / 2)) for v in nn.inputs}
-    ranges = {v: (max(lo, c - eps), min(hi, c + eps)) for v, c in center.items()}
-    empty = [v for v, (a, b) in ranges.items() if a > b]
-    if empty:
-        raise ValueError('the input box is empty for %s: the point is outside [%g, %g]' % (', '.join(empty), lo, hi))
+    # the input box, either
+    #   ranges: {input: [lo, hi]}, given directly (the point is its centre), or
+    #   center and epsilon: [c - eps, c + eps] cut to the valid inputs, box: [lo, hi] or {input: [lo, hi]}
+    # dom: the extent of the input-space plots (the valid inputs, or around the given ranges)
+    if opts.get('ranges') is not None:
+        mode = 'ranges'
+        given = opts['ranges']
+        ranges = {v: tuple(float(x) for x in given.get(v, [0.0, 1.0])) for v in nn.inputs}
+        bad = [v for v, (lo, hi) in ranges.items() if lo > hi]
+        if bad:
+            raise ValueError('the range of %s is empty' % ', '.join('%s [%g, %g]' % (v, *ranges[v]) for v in bad))
+        center = {v: (lo + hi) / 2 for v, (lo, hi) in ranges.items()}
+        eps = None
+        dom = {v: (lo - max(hi - lo, 1.0) / 2, hi + max(hi - lo, 1.0) / 2) for v, (lo, hi) in ranges.items()}
+    else:
+        mode = 'epsilon'
+        given = opts.get('box', [0.0, 1.0])
+        if isinstance(given, dict):
+            dom = {v: tuple(float(x) for x in given.get(v, [0.0, 1.0])) for v in nn.inputs}
+        else:
+            dom = {v: tuple(float(x) for x in given) for v in nn.inputs}
+        bad = [v for v, (lo, hi) in dom.items() if lo > hi]
+        if bad:
+            raise ValueError('the valid inputs of %s are empty' % ', '.join('%s [%g, %g]' % (v, *dom[v]) for v in bad))
+        eps = float(opts.get('epsilon', 0.1))
+        given = opts.get('center') or {}
+        center = {v: float(given.get(v, sum(dom[v]) / 2)) for v in nn.inputs}
+        ranges = {v: (max(dom[v][0], c - eps), min(dom[v][1], c + eps)) for v, c in center.items()}
+        empty = [v for v, (a, b) in ranges.items() if a > b]
+        if empty:
+            raise ValueError('the input box is empty: the point is outside the valid inputs of %s' %
+                             ', '.join('%s [%g, %g]' % (v, *dom[v]) for v in empty))
     keys = [k for k in opts.get('domains', ['box', 'symbolic', 'deeppoly']) if k in MAKE] or ['deeppoly']
+    sampling = bool(opts.get('sampling', True))
     nsamples = max(0, min(int(opts.get('samples', 300)), 5000))
 
     # the concrete network: the point, the corners of the box, random points of the box
@@ -207,9 +230,10 @@ def analyze(source, opts_json='{}'):
     cls = nn.outputs[c]
     rng = random.Random(0)
     points = []
-    if len(nn.inputs) <= 10:
+    if sampling and len(nn.inputs) <= 10:
         points += [dict(zip(nn.inputs, corner)) for corner in itertools.product(*(ranges[v] for v in nn.inputs))]
-    points += [{v: rng.uniform(*ranges[v]) for v in nn.inputs} for _ in range(nsamples)]
+    if sampling:
+        points += [{v: rng.uniform(*ranges[v]) for v in nn.inputs} for _ in range(nsamples)]
     smin, smax = {}, {}
     pmin, pmax = {}, {}
     mmin, mmax = {}, {}
@@ -264,28 +288,28 @@ def analyze(source, opts_json='{}'):
         grid = []
         for r in range(N):
             row = []
-            yv = lo + (hi - lo) * (r + 0.5) / N
+            yv = dom[b][0] + (dom[b][1] - dom[b][0]) * (r + 0.5) / N
             for q in range(N):
-                xv = lo + (hi - lo) * (q + 0.5) / N
+                xv = dom[a][0] + (dom[a][1] - dom[a][0]) * (q + 0.5) / N
                 row.append(_argmax(nn, _forward(nn, {a: xv, b: yv})[1]))
             grid.append(row)
         plots['input2'] = {'grid': grid, 'n': N}
     elif n == 1:
         (a,) = nn.inputs
-        xs = [lo + (hi - lo) * t / 200 for t in range(201)]
+        xs = [dom[a][0] + (dom[a][1] - dom[a][0]) * t / 200 for t in range(201)]
         plots['input1'] = {'x': [_num(x) for x in xs],
                            'y': {o: [_num(_forward(nn, {a: x})[1][o]) for x in xs] for o in nn.outputs}}
 
     return json.dumps({
         'inputs': nn.inputs, 'outputs': nn.outputs,
         'layers': [{'vars': list(layer), 'eqs': {v: _expr(rhs) for v, rhs in layer.items()}} for layer in nn.layers],
-        'box': [lo, hi], 'epsilon': eps, 'center': center, 'ranges': {v: list(r) for v, r in ranges.items()},
+        'mode': mode, 'box': {v: list(d) for v, d in dom.items()}, 'epsilon': eps, 'center': center, 'ranges': {v: list(r) for v, r in ranges.items()},
         'cls': c, 'clsvar': cls,
         'concrete': {'pre': {v: _num(x) for v, x in cpre.items()}, 'post': {v: _num(x) for v, x in cpost.items()},
                      'smin': {v: _num(x) for v, x in smin.items()}, 'smax': {v: _num(x) for v, x in smax.items()},
                      'pmin': {v: _num(x) for v, x in pmin.items()}, 'pmax': {v: _num(x) for v, x in pmax.items()},
                      'mmin': {o: _num(x) for o, x in mmin.items()}, 'mmax': {o: _num(x) for o, x in mmax.items()},
-                     'count': 1 + len(points), 'shown': shown, 'counterexample': counterexample},
+                     'sampled': sampling, 'count': 1 + len(points), 'shown': shown, 'counterexample': counterexample},
         'domains': keys, 'results': results, 'plots': plots,
     })
 
@@ -296,10 +320,19 @@ def _examples():
     models = MODELS
     examples = []
     hand = os.path.join(models, 'handcrafted')
+    # the default input box of some examples (defaults.json)
+    try:
+        with open(os.path.join(hand, 'defaults.json'), encoding='utf-8') as f:
+            defaults = json.load(f)
+    except (OSError, ValueError):
+        defaults = {}
     for name in sorted(os.listdir(hand)) if os.path.isdir(hand) else []:
         if name.endswith('.py') and name != 'sigmoid.py':
             with open(os.path.join(hand, name), encoding='utf-8') as f:
-                examples.append({'name': name[:-3], 'source': f.read()})
+                ex = {'name': name[:-3], 'source': f.read()}
+            if isinstance(defaults.get(ex['name']), dict):
+                ex['defaults'] = defaults[ex['name']]
+            examples.append(ex)
     bcw = os.path.join(models, 'bcw')
     if os.path.exists(os.path.join(bcw, 'model.py')):
         with open(os.path.join(bcw, 'model.py'), encoding='utf-8') as f:
@@ -315,11 +348,34 @@ def _examples():
     return examples
 
 
+def _stamp():
+    """When each Python file of the package was last modified."""
+    stamp = {}
+    for root, _, files in os.walk(HERE):
+        for name in files:
+            if name.endswith('.py'):
+                path = os.path.join(root, name)
+                stamp[path] = os.path.getmtime(path)
+    return stamp
+
+
+# the page is read again at each request, the Python code only at start: if the
+# code changed since, the page says the interface must be restarted
+_STARTED = _stamp()
+
+
 def page():
     """The page of the interface (gui.html), with the example networks embedded."""
     with open(os.path.join(HERE, 'gui.html'), encoding='utf-8') as f:
         text = f.read()
     text = text.replace('/*EXAMPLES*/[]', json.dumps(_examples()).replace('</', '<\\/'), 1)
+    now = _stamp()
+    changed = sorted(os.path.relpath(p, HERE) for p in set(now) | set(_STARTED) if now.get(p) != _STARTED.get(p))
+    if changed:
+        text = text.replace('<div class="app">', '<div role="alert" style="padding: 8px 14px; background: #b42318; color: #fff; '
+                            'font: 14px system-ui, sans-serif">The Python code changed since this interface was started (%s): '
+                            'the analysis still runs the old code. Stop it (Ctrl+C) and start it again.</div>\n'
+                            '<div class="app">' % ', '.join(changed), 1)
     return ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
             '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
             '<style>body { margin: 0; } [hidden] { display: none !important; }</style>\n'

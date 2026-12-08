@@ -1,0 +1,10 @@
+{
+  "_comment": [
+    "default input box of the examples in the interface (python3 -m ai4ai.gui), either",
+    "  point ± ε: valid (the valid inputs, default [0, 1]), epsilon (default 0.5), point (default: the centre of valid), or",
+    "  ranges: {input: [lo, hi]} given directly;",
+    "the examples not listed here: point 0.5 ± 0.5 within [0, 1]"
+  ],
+  "mpri3": {"valid": [-1, 1], "epsilon": 1},
+  "mpri5": {"ranges": {"x00": [0, 1], "x01": [-1, 1]}}
+}

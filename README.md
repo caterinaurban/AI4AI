@@ -43,6 +43,15 @@ pandas are not used.
   line is the actual range of the samples and ● is the value at the point.
   Drag to pan, scroll to zoom. Layers with more than 12 neurons switch to compact
   nodes.
+- **Input box**, given in one of two ways:
+  - *point ± ε*: a point and ε; each input ranges over [cᵢ − ε, cᵢ + ε], cut
+    to the valid inputs (by default [0, 1]). The table shows the box analyzed.
+  - *ranges*: the range of each input, given directly; the point (the centre
+    of the box) only gives the class to keep.
+  Switching keeps the same box. A test row (bcw) switches back to point ± ε.
+  Some examples have their own default box, in `models/handcrafted/defaults.json`:
+  mpri3 is the point 0 ± 1 within [−1, 1], mpri5 has the ranges [0, 1] and
+  [−1, 1]. The others start from the point 0.5 ± 0.5 within [0, 1].
 - **Replay**: input box, then each affine layer and each ReLU, then the check.
   Use ◀ ▶, the slider, space to play, Home and End.
 - **Neuron details**: a table of bounds per domain, the ReLU relaxation plot
@@ -58,10 +67,13 @@ The analysis is the one of `ai4ai.engine.verify.bound`, with the domains of
 
 ### Links to a view
 
-The URL hash selects the example, ε, the domains, the neuron and the step, e.g.
+The URL hash selects the example, ε (or the ranges of the inputs), the domains,
+the neuron and the step, e.g.
 
     http://127.0.0.1:8767/#ex=mpri2&eps=0.5&sel=x31
     http://127.0.0.1:8767/#ex=toy&eps=0.2&domains=box,deeppoly&step=4
+    http://127.0.0.1:8767/#ex=mpri2&eps=0.5&sampling=0
+    http://127.0.0.1:8767/#ex=mpri1&ranges=x00:0:0.5,x01:0.2:1
 
 ### Not yet
 

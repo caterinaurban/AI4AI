@@ -49,6 +49,7 @@
 html, body { height: 100%; }
 body { background: var(--bg); color: var(--ink); font: 14px/1.45 var(--font-ui); }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -80,18 +81,30 @@ h3 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-
 #example, #row { flex: 1; min-width: 0; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); }
 #source { height: 180px; min-height: 80px; width: 100%; resize: vertical; border: 1px solid var(--line); border-radius: 4px;
   background: var(--bg); padding: 8px; font: 12px/1.45 var(--font-mono); white-space: pre; overflow: auto; flex-shrink: 0; }
-.opts { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; font-size: 13px; }
+.opts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; align-items: center; font-size: 13px; }
 .opts label, .opts .lbl { color: var(--muted); }
 .opts input[type=number], .opts select { width: 100%; padding: 3px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel);
   font-variant-numeric: tabular-nums; }
 .pair { display: flex; gap: 6px; align-items: center; }
-.pair input { min-width: 0; }
+.pair input { min-width: 0; width: 0; flex: 1; }
+.opts .lbl, .opts > label { white-space: nowrap; }
+.seg { justify-self: start; }
 .eps-row { display: flex; gap: 8px; align-items: center; }
 .eps-row input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); }
 .eps-row input[type=number] { width: 5.5em; flex: none; }
-#centre { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; font-size: 12.5px; }
-#centre label { font-family: var(--font-mono); color: var(--muted); }
-#centre input { width: 100%; padding: 2px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); font-variant-numeric: tabular-nums; }
+.inbox { display: grid; grid-template-columns: 3.2em 1fr 1.6fr; gap: 4px 6px; align-items: center; font-size: 12.5px; }
+.inbox.ranges { grid-template-columns: 3.2em 1fr 1fr 0.9fr; }
+.inbox .out { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; font-size: 12.5px; }
+.seg label { padding: 3px 10px; cursor: pointer; color: var(--muted); }
+.seg label + label { border-left: 1px solid var(--line); }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:checked) { background: var(--accent); color: var(--panel); }
+.seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.inbox label { font-family: var(--font-mono); color: var(--muted); }
+.inbox input { width: 100%; min-width: 0; padding: 2px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); font-variant-numeric: tabular-nums; }
+.inbox .hd { color: var(--muted); font-size: 11.5px; }
+#centre { margin-top: 2px; }
 .checks { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
 .checks label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
 .run-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -215,16 +228,20 @@ x21 = 1*x10 + (-1)*x11 + 0.00"></textarea>
         <div class="opts">
           <label for="row" id="row-label" hidden>test row</label>
           <select id="row" hidden></select>
-          <span class="lbl">input domain</span>
-          <span class="pair"><input id="lo" type="number" step="0.1" value="0" aria-label="lower bound of the inputs">
-            <span class="hint">to</span><input id="hi" type="number" step="0.1" value="1" aria-label="upper bound of the inputs"></span>
-          <label for="eps">ε</label>
-          <span class="eps-row"><input id="eps-range" type="range" min="0" max="1" step="0.005" value="0.5" aria-label="ε slider">
+          <span class="lbl">input box</span>
+          <span class="seg" role="radiogroup" aria-label="how the input box is given">
+            <label title="a point, and every input within ε of it"><input type="radio" name="mode" value="epsilon" checked>point ± ε</label>
+            <label title="the range of every input, given directly"><input type="radio" name="mode" value="ranges">ranges</label></span>
+          <label for="eps" class="eps-only">ε</label>
+          <span class="eps-row eps-only"><input id="eps-range" type="range" min="0" max="1" step="0.005" value="0.5" aria-label="ε slider">
             <input id="eps" type="number" min="0" step="0.01" value="0.5"></span>
+          <span class="lbl eps-only" title="the box is cut to these bounds (e.g. normalised data in [0, 1])">valid inputs</span>
+          <span class="pair eps-only"><input id="lo" type="number" step="0.1" value="0" aria-label="lowest valid input">
+            <span class="hint">to</span><input id="hi" type="number" step="0.1" value="1" aria-label="highest valid input"></span>
         </div>
         <div>
-          <div class="hint" style="margin-bottom: 4px">point (centre of the box)</div>
-          <div id="centre"></div>
+          <div id="centre" class="inbox"></div>
+          <div class="hint" id="box-hint" style="margin-top: 4px"></div>
         </div>
         <h3>Abstract domains</h3>
         <div class="checks" id="domains">
@@ -234,7 +251,7 @@ x21 = 1*x10 + (-1)*x11 + 0.00"></textarea>
           <label><input type="checkbox" value="product"><span class="sw" style="background: var(--d-product)"></span>Symbolic × DeepPoly</label>
         </div>
         <div class="opts">
-          <label for="samples">samples</label>
+          <label for="samples"><input id="sampling" type="checkbox" checked aria-label="sampling on"> samples</label>
           <input id="samples" type="number" min="0" max="5000" step="50" value="300" title="Random points of the box (plus its corners, up to 10 inputs) run through the network: the actual values, to compare with the abstraction">
         </div>
         <div class="run-row">
@@ -382,24 +399,69 @@ function inputsOf(src) {
   return [...used].filter((v) => !assigned.has(v)).sort();
 }
 
-let centreVals = {};
+let centreVals = {};  // the point (point ± ε), typed in or from a test row
+let rangeVals = {};   // the ranges (ranges)
+const mode = () => document.querySelector('input[name="mode"]:checked').value;
+const num = (id) => parseFloat($(id).value);
+function centreOf(v) { return v in centreVals ? centreVals[v] : (num("lo") + num("hi")) / 2; }
+function epsBox(v) { const c = centreOf(v), e = num("eps"); return [Math.max(num("lo"), c - e), Math.min(num("hi"), c + e)]; }
+function rangeOf(v) { return rangeVals[v] || epsBox(v); }
+const short = (x) => String(+x.toFixed(4));
+// the table of the inputs: point ± ε shows the box it gives, ranges shows the point it gives
 function renderCentre() {
-  const ins = inputsOf($("source").value);
-  const lo = parseFloat($("lo").value), hi = parseFloat($("hi").value);
-  const mid = (lo + hi) / 2;
-  let h = "";
+  const ins = inputsOf($("source").value), r = mode() === "ranges";
+  for (const e of document.querySelectorAll(".eps-only")) e.hidden = r;
+  $("centre").classList.toggle("ranges", r);
+  let h = r ? '<span></span><span class="hd">from</span><span class="hd">to</span><span class="hd">point</span>'
+            : '<span></span><span class="hd">point</span><span class="hd">box analyzed</span>';
   for (const v of ins) {
-    const val = v in centreVals ? centreVals[v] : mid;
-    h += '<label for="c-' + esc(v) + '">' + esc(v) + '</label><input id="c-' + esc(v) + '" data-v="' + esc(v) +
-      '" type="number" step="0.05" value="' + val + '">';
+    const id = esc(v);
+    if (r) {
+      const [lo, hi] = rangeOf(v);
+      h += '<label for="r0-' + id + '">' + id + "</label>" +
+        '<input class="r" id="r0-' + id + '" data-v="' + id + '" data-k="0" type="number" step="0.05" value="' + short(lo) + '" aria-label="lower bound of ' + id + '">' +
+        '<input class="r" data-v="' + id + '" data-k="1" type="number" step="0.05" value="' + short(hi) + '" aria-label="upper bound of ' + id + '">' +
+        '<span class="out" data-v="' + id + '"></span>';
+    } else {
+      h += '<label for="c-' + id + '">' + id + '</label><input class="c" id="c-' + id + '" data-v="' + id + '" type="number" step="0.05" value="' + centreOf(v) + '">' +
+        '<span class="out" data-v="' + id + '"></span>';
+    }
   }
-  $("centre").innerHTML = h || '<span class="hint" style="grid-column: 1 / -1">no input found</span>';
-  for (const el of $("centre").querySelectorAll("input")) {
-    el.addEventListener("input", () => { centreVals[el.dataset.v] = parseFloat(el.value); liveRun(); });
+  $("centre").innerHTML = ins.length ? h : '<span class="hint" style="grid-column: 1 / -1">no input found</span>';
+  for (const el of $("centre").querySelectorAll("input.c")) {
+    el.addEventListener("input", () => { centreVals[el.dataset.v] = parseFloat(el.value); renderOut(); liveRun(); });
   }
+  for (const el of $("centre").querySelectorAll("input.r")) {
+    el.addEventListener("input", () => {
+      const v = el.dataset.v;
+      rangeVals[v] = rangeOf(v).slice();
+      rangeVals[v][Number(el.dataset.k)] = parseFloat(el.value);
+      renderOut(); liveRun();
+    });
+  }
+  renderOut();
+}
+// the computed column, updated in place (the fields keep the focus)
+function renderOut() {
+  const r = mode() === "ranges";
+  for (const el of $("centre").querySelectorAll(".out")) {
+    const v = el.dataset.v;
+    if (r) { const [lo, hi] = rangeOf(v); el.textContent = short((lo + hi) / 2); }
+    else { const [lo, hi] = epsBox(v); el.textContent = lo > hi ? "empty" : "[" + short(lo) + ", " + short(hi) + "]"; }
+  }
+  $("box-hint").textContent = r ? "Each input ranges over [from, to]; the point (its centre) gives the class to keep."
+    : "Each input ranges over [point − ε, point + ε], cut to the valid inputs.";
+}
+function setMode(m) {
+  const ins = inputsOf($("source").value);
+  if (m === "ranges") { rangeVals = {}; for (const v of ins) rangeVals[v] = epsBox(v); }   // the same box, now editable
+  else { centreVals = {}; for (const v of ins) { const [lo, hi] = rangeOf(v); centreVals[v] = +((lo + hi) / 2).toFixed(6); } }
+  document.querySelector('input[name="mode"][value="' + m + '"]').checked = true;
+  renderCentre();
 }
 
-// the view in the URL: #ex=mpri2&eps=0.5&sel=x21&step=3&domains=box,deeppoly (for links to a given view)
+// the view in the URL: #ex=mpri2&eps=0.5&sel=x21&step=3&domains=box,deeppoly&sampling=0
+// or, with the ranges given directly, #ex=mpri1&ranges=x00:0:0.5,x01:0.2:1 (for links to a given view)
 const HASH = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
 function boot() {
   for (const [i, ex] of EXAMPLES.entries()) {
@@ -409,6 +471,7 @@ function boot() {
   }
   if (HASH.domains) for (const c of $("domains").querySelectorAll("input")) c.checked = HASH.domains.split(",").includes(c.value);
   if (HASH.sel) sel = { kind: "neuron", v: HASH.sel };
+  if (HASH.sampling === "0") { $("sampling").checked = false; $("samples").disabled = true; }
   const named = EXAMPLES.findIndex((e) => e.name === HASH.ex);
   const first = named >= 0 ? named : EXAMPLES.findIndex((e) => e.name === "mpri1");
   $("run").disabled = false;
@@ -421,18 +484,35 @@ function loadExample(i) {
   if (!ex) return;
   $("example").value = i;
   $("source").value = ex.source.trim() + "\n";
-  centreVals = {};
+  centreVals = {}; rangeVals = {};
   const rows = !!ex.rows;
   $("row").hidden = $("row-label").hidden = !rows;
-  $("lo").value = 0; $("hi").value = 1;
-  setEps(rows ? 0.05 : 0.5);
+  // the default input box: the example's own (defaults.json), else point 0.5 ± 0.5 within [0, 1]
+  const d = ex.defaults || {};
+  const valid = d.valid || (d.ranges ? [Math.min(...Object.values(d.ranges).map((r) => r[0])), Math.max(...Object.values(d.ranges).map((r) => r[1]))] : [0, 1]);
+  $("lo").value = valid[0]; $("hi").value = valid[1];
+  setEps(d.epsilon !== undefined ? d.epsilon : rows ? 0.05 : 0.5);
+  if (d.point) for (const [v, c] of Object.entries(d.point)) centreVals[v] = c;
+  document.querySelector('input[name="mode"][value="epsilon"]').checked = true;
   if (rows) {
     $("row").innerHTML = ex.rows.map((r, k) => '<option value="' + k + '">row ' + k +
       (ex.labels ? " (label " + ex.labels[k] + ")" : "") + "</option>").join("");
     loadRow(0);
   }
   if (HASH.eps && !loadExample.done) setEps(parseFloat(HASH.eps));
+  if (d.ranges) {
+    setMode("ranges");
+    for (const [v, r] of Object.entries(d.ranges)) rangeVals[v] = [r[0], r[1]];
+  }
   renderCentre();
+  if (HASH.ranges && !loadExample.done) {
+    setMode("ranges");
+    for (const d of HASH.ranges.split(",")) {
+      const [v, lo, hi] = d.split(":");
+      if (v && Number.isFinite(parseFloat(lo)) && Number.isFinite(parseFloat(hi))) rangeVals[v] = [parseFloat(lo), parseFloat(hi)];
+    }
+    renderCentre();
+  }
   if (loadExample.done) sel = { kind: "check" };
   run(true).then(() => {
     if (!loadExample.done && HASH.step && res) goto(parseInt(HASH.step, 10) - 1);
@@ -444,23 +524,29 @@ function loadRow(k) {
   const ins = inputsOf($("source").value);
   centreVals = {};
   ins.forEach((v, j) => { centreVals[v] = parseFloat(ex.rows[k][j].toFixed(6)); });
+  // a test row is a point: back to point ± ε
+  document.querySelector('input[name="mode"][value="epsilon"]').checked = true;
   renderCentre();
 }
 function setEps(e) {
   $("eps").value = e;
-  const hi = parseFloat($("hi").value) - parseFloat($("lo").value);
-  $("eps-range").max = hi > 0 ? hi : 1;
+  const w = num("hi") - num("lo");
+  $("eps-range").max = w > 0 ? w : 1;
   $("eps-range").value = e;
 }
 
 function options() {
+  const ins = inputsOf($("source").value), box = {};
+  if (mode() === "ranges") for (const v of ins) box[v] = rangeOf(v);
   const centre = {};
-  for (const el of $("centre").querySelectorAll("input")) centre[el.dataset.v] = parseFloat(el.value);
+  for (const v of ins) centre[v] = centreOf(v);
   return {
-    box: [parseFloat($("lo").value), parseFloat($("hi").value)],
-    epsilon: parseFloat($("eps").value),
+    ranges: mode() === "ranges" ? box : null,
+    box: [num("lo"), num("hi")],
+    epsilon: num("eps"),
     center: centre,
     domains: [...$("domains").querySelectorAll("input:checked")].map((e) => e.value),
+    sampling: $("sampling").checked,
     samples: parseInt($("samples").value || "0", 10),
   };
 }
@@ -527,7 +613,12 @@ function counts(key, i) {
 function captionOf(s) {
   const D = res.domains;
   if (s.kind === "input") {
-    return ['<span class="t">Input box.</span> Every input ranges over [cᵢ − ε, cᵢ + ε] ∩ [' + fmt(res.box[0]) + ", " + fmt(res.box[1]) +
+    if (res.mode === "ranges") {
+      return ['<span class="t">Input box.</span> Every input ranges over the range given for it; the point is the centre of the box. ' +
+        "All domains start from the same box."];
+    }
+    const d = res.box[res.inputs[0]] || [0, 1];
+    return ['<span class="t">Input box.</span> Every input xᵢ ranges over [cᵢ − ε, cᵢ + ε] ∩ [' + fmt(d[0]) + ", " + fmt(d[1]) +
       "] with ε = " + fmt(res.epsilon) + ". All domains start from the same box."];
   }
   if (s.kind === "affine") {
@@ -703,7 +794,7 @@ function drawNode(svg, n, curLayer) {
     if (show.concrete && visible && li >= 0) {
       const a = isPost ? res.concrete.pmin[v] : res.concrete.smin[v], b = isPost ? res.concrete.pmax[v] : res.concrete.smax[v];
       const c = isPost ? res.concrete.post[v] : res.concrete.pre[v];
-      el("rect", { x: X(a), y: ry - 2.5, width: Math.max(1.5, X(b) - X(a)), height: 1.6, fill: "var(--ink)" }, gN);
+      if (res.concrete.sampled) el("rect", { x: X(a), y: ry - 2.5, width: Math.max(1.5, X(b) - X(a)), height: 1.6, fill: "var(--ink)" }, gN);
       el("circle", { cx: X(c), cy: ry - 1.7, r: g.full ? 2.3 : 1.6, fill: "var(--ink)" }, gN);
     }
     const keys = li < 0 ? [null] : res.domains;
@@ -784,7 +875,7 @@ function drawVerdicts() {
     h += '<span class="pill ' + R.verdict + '"><span class="dot" style="background:' + DCOL[k] + '"></span>' + esc(R.label) +
       " <b>" + R.verdict + "</b></span>";
   }
-  h += ce ? '<span class="pill FALSIFIED">samples: <b>COUNTEREXAMPLE</b> → ' + esc(ce.output) + "</span>"
+  if (res.concrete.sampled) h += ce ? '<span class="pill FALSIFIED">samples: <b>COUNTEREXAMPLE</b> → ' + esc(ce.output) + "</span>"
     : '<span class="pill SAFE">samples: no counterexample in ' + res.concrete.count + " points</span>";
   $("verdicts").innerHTML = h;
 }
@@ -868,7 +959,7 @@ function relaxPlot(v) {
   });
   shapes.sort((a, b) => b.area - a.area || a.idx - b.idx);
   s += shapes.map((x) => x.svg).join("");
-  for (const p of res.concrete.shown) s += '<circle cx="' + X(p.pre[v]) + '" cy="' + Y(p.post[v]) + '" r="1.8" fill="var(--ink)" fill-opacity="0.45"/>';
+  if (res.concrete.sampled) for (const p of res.concrete.shown) s += '<circle cx="' + X(p.pre[v]) + '" cy="' + Y(p.post[v]) + '" r="1.8" fill="var(--ink)" fill-opacity="0.45"/>';
   s += '<circle cx="' + X(res.concrete.pre[v]) + '" cy="' + Y(res.concrete.post[v]) + '" r="4" fill="var(--ink)" stroke="var(--panel)" stroke-width="1.5"/>';
   return '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="ReLU relaxation">' + s + "</svg>";
 }
@@ -913,7 +1004,7 @@ function neuronDetail(v) {
   $("view-title").textContent = v;
   if (li < 0) {
     $("view-ctx").textContent = "input";
-    $("detail").innerHTML = '<div class="eq">' + esc(v) + " ∈ " + itv(res.ranges[v]) + "   (point " + fmt(res.center[v]) + ", ε = " + fmt(res.epsilon) + ")</div>" +
+    $("detail").innerHTML = '<div class="eq">' + esc(v) + " ∈ " + itv(res.ranges[v]) + "   (point " + fmt(res.center[v]) + (res.mode === "ranges" ? ", the centre" : ", ε = " + fmt(res.epsilon)) + ")</div>" +
       '<div class="note">Every domain starts from this interval.</div>';
     return;
   }
@@ -929,13 +1020,10 @@ function neuronDetail(v) {
       (hidden ? "<td>" + itv(R.post[v]) + '</td><td><span class="st ' + s + '">' + STATUS_NAME[s] + "</span></td>" : "") + "</tr>";
   }
   const C = res.concrete;
-  h += '<tr><td class="n">samples (actual)</td><td>' + itv([C.smin[v], C.smax[v]]) + "</td>" + (hidden ? "<td>" + itv([C.pmin[v], C.pmax[v]]) + "</td><td></td>" : "") + "</tr>";
+  if (C.sampled) h += '<tr><td class="n">samples (actual)</td><td>' + itv([C.smin[v], C.smax[v]]) + "</td>" + (hidden ? "<td>" + itv([C.pmin[v], C.pmax[v]]) + "</td><td></td>" : "") + "</tr>";
   h += '<tr><td class="n">the point</td><td>' + fmt(C.pre[v]) + "</td>" + (hidden ? "<td>" + fmt(C.post[v]) + "</td><td></td>" : "") + "</tr></table>";
   if (hidden) {
     h += "<h3>ReLU relaxation</h3><div class=\"figure\">" + relaxPlot(v) + "</div>";
-    h += '<div class="note">The black line is ReLU; dots are the samples, ● the point. A stable neuron is exact (a segment). ' +
-      "For an unstable one, <b>Box</b> and <b>Symbolic</b> keep the rectangle [l, u] × [0, u] (Symbolic, dashed, also forgets the expression), " +
-      "while <b>DeepPoly</b> keeps the upper line through (l, 0) and (u, u) and the lower bound 0 (if u ≤ −l) or " + esc(v) + " (otherwise).</div>";
     const odd = res.domains.filter((k) => res.results[k].post[v][0] < -1e-12);
     if (odd.length) h += '<div class="note"><b>Note:</b> the post-activation lower bound stored by ' + odd.map((k) => esc(res.results[k].label)).join(", ") +
       " is negative (DeepPoly keeps the lower bound l when it picks the lower line " + esc(v) + " ≥ pre): sound, but looser than 0.</div>";
@@ -957,7 +1045,7 @@ function marginsPlot() {
   if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
   const pad = (hi - lo) * 0.05; lo -= pad; hi += pad;
   const W = 360, L = 64, R = 92, rowH = 15, K = res.domains.length;
-  const H = others.length * ((K + 1) * rowH + 22) + 18;
+  const H = others.length * ((K + (C.sampled ? 1 : 0)) * rowH + 22) + 18;
   const X = (x) => L + (x - lo) / (hi - lo) * (W - L - R);
   let s = '<line x1="' + X(0) + '" x2="' + X(0) + '" y1="4" y2="' + (H - 14) + '" stroke="var(--ink)" stroke-dasharray="3 3"/>' +
     '<text x="' + X(0) + '" y="' + (H - 3) + '" font-size="10" text-anchor="middle" fill="var(--muted)">0</text>';
@@ -965,7 +1053,7 @@ function marginsPlot() {
   for (const o of others) {
     s += '<text x="4" y="' + (y + 10) + '" font-size="11" font-weight="600" fill="var(--ink)">' + esc(res.clsvar) + " − " + esc(o) + "</text>";
     y += 16;
-    const rows = res.domains.map((k) => [k, res.results[k].margins[o]]).concat([[null, [C.mmin[o], C.mmax[o]]]]);
+    const rows = res.domains.map((k) => [k, res.results[k].margins[o]]).concat(C.sampled ? [[null, [C.mmin[o], C.mmax[o]]]] : []);
     for (const [k, m] of rows) {
       const ok = m[0] >= 0;
       const col = k === null ? "var(--ink)" : ok ? "var(--active)" : "var(--unstable)";
@@ -982,16 +1070,17 @@ function marginsPlot() {
 }
 
 function inputPlot() {
-  const P = res.plots, C = res.concrete, [lo, hi] = res.box;
+  const P = res.plots, C = res.concrete;
   const W = 360, H = 300, M = { l: 40, r: 12, t: 10, b: 28 };
   if (P.input2) {
     const [a, b] = res.inputs;
-    const F = plotFrame(W, H, M, lo, hi, lo, hi, a, b);
+    const [alo, ahi] = res.box[a], [blo, bhi] = res.box[b];
+    const F = plotFrame(W, H, M, alo, ahi, blo, bhi, a, b);
     const { X, Y } = F;
     let s = "";
-    const N = P.input2.n, cw = (X(hi) - X(lo)) / N, ch = (Y(lo) - Y(hi)) / N;
+    const N = P.input2.n, cw = (X(ahi) - X(alo)) / N, ch = (Y(blo) - Y(bhi)) / N;
     P.input2.grid.forEach((row, r) => row.forEach((k, q) => {
-      s += '<rect x="' + (X(lo) + q * cw) + '" y="' + (Y(lo) - (r + 1) * ch) + '" width="' + (cw + 0.3) + '" height="' + (ch + 0.3) + '" fill="' +
+      s += '<rect x="' + (X(alo) + q * cw) + '" y="' + (Y(blo) - (r + 1) * ch) + '" width="' + (cw + 0.3) + '" height="' + (ch + 0.3) + '" fill="' +
         CLASSCOL[k % 8] + '" fill-opacity="0.28"/>';
     }));
     s += F.s;
@@ -1011,7 +1100,7 @@ function inputPlot() {
     for (const o of res.outputs) for (const y of P.input1.y[o]) { ylo = Math.min(ylo, y); yhi = Math.max(yhi, y); }
     if (yhi - ylo < 1e-9) { ylo -= 1; yhi += 1; }
     const pad = (yhi - ylo) * 0.06;
-    const F = plotFrame(W, H, M, lo, hi, ylo - pad, yhi + pad, a, "outputs");
+    const F = plotFrame(W, H, M, res.box[a][0], res.box[a][1], ylo - pad, yhi + pad, a, "outputs");
     const { X, Y } = F;
     let s = '<rect x="' + X(res.ranges[a][0]) + '" y="' + M.t + '" width="' + (X(res.ranges[a][1]) - X(res.ranges[a][0])) + '" height="' + (H - M.t - M.b) +
       '" fill="var(--ink)" fill-opacity="0.07"/>' + F.s;
@@ -1048,7 +1137,7 @@ function outputPlot() {
     s += '<rect x="' + X(a[0]) + '" y="' + Y(b[1]) + '" width="' + (X(a[1]) - X(a[0])) + '" height="' + (Y(b[0]) - Y(b[1])) + '" fill="none" stroke="' +
       DCOL[k] + '" stroke-width="' + (2.4 - 0.3 * i) + '"' + (k === "symbolic" ? ' stroke-dasharray="5 3"' : "") + "/>";
   });
-  for (const p of C.shown) s += '<circle cx="' + X(p.post[o0]) + '" cy="' + Y(p.post[o1]) + '" r="1.8" fill="var(--ink)" fill-opacity="0.5"/>';
+  if (C.sampled) for (const p of C.shown) s += '<circle cx="' + X(p.post[o0]) + '" cy="' + Y(p.post[o1]) + '" r="1.8" fill="var(--ink)" fill-opacity="0.5"/>';
   s += '<circle cx="' + X(C.post[o0]) + '" cy="' + Y(C.post[o1]) + '" r="4" fill="var(--ink)" stroke="var(--panel)" stroke-width="1.5"/>';
   return '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Output space">' + s + "</svg>";
 }
@@ -1059,7 +1148,7 @@ function checkDetail() {
   const C = res.concrete;
   let h = '<div class="note">Each domain bounds <b>' + esc(res.clsvar) + " − y</b> for every other output y, with its own representation " +
     "(Symbolic and DeepPoly evaluate the difference directly, so they keep correlations that the separate output bounds lose). " +
-    "The property is <b>verified</b> when every lower bound is ≥ 0. The samples give the actual range: no sound domain can be tighter.</div>";
+    "The property is <b>verified</b> when every lower bound is ≥ 0." + (C.sampled ? " The samples give the actual range: no sound domain can be tighter." : "") + "</div>";
   h += '<div class="figure">' + marginsPlot() + "</div>";
   h += '<table class="t"><tr><th>domain</th><th>result</th></tr>';
   for (const k of res.domains) {
@@ -1072,7 +1161,7 @@ function checkDetail() {
     const ce = C.counterexample;
     h += '<div class="note" style="color: var(--bad)"><b style="color: var(--bad)">Counterexample.</b> x = (' + res.inputs.map((v) => esc(v) + " = " + fmt(ce.x[v])).join(", ") +
       ") is in the box and is classified " + esc(ce.output) + ": the network is <b style=\"color: var(--bad)\">not</b> robust here, so no sound domain can verify it.</div>";
-  } else {
+  } else if (C.sampled) {
     h += '<div class="note">No counterexample among ' + C.count + " sampled points" + (res.inputs.length <= 10 ? " (including the corners of the box)" : "") +
       ". An UNKNOWN result then comes from the over-approximation, or from a counterexample the samples miss.</div>";
   }
@@ -1087,7 +1176,7 @@ function checkDetail() {
   const op = outputPlot();
   if (op) {
     h += "<h3>Output space</h3><div class=\"figure\">" + op + "</div>";
-    h += '<div class="note">Dots: actual outputs of the samples. Rectangles: the output bounds of each domain. Above/below the diagonal decides the class ' +
+    h += '<div class="note">' + (C.sampled ? "Dots: actual outputs of the samples, ● the point." : "●: the output of the point.") + ' Rectangles: the output bounds of each domain. Above/below the diagonal decides the class ' +
       "(green: the class of the point). A rectangle can cross the diagonal and the domain still verify: it checks the difference, not the rectangle.</div>";
   }
   $("detail").innerHTML = h;
@@ -1104,11 +1193,13 @@ $("example").addEventListener("change", () => loadExample(Number($("example").va
 $("row").addEventListener("change", () => { loadRow(Number($("row").value)); liveRun(); });
 let srcTimer = null;
 $("source").addEventListener("input", () => { clearTimeout(srcTimer); srcTimer = setTimeout(() => { renderCentre(); liveRun(); }, 400); });
-$("eps").addEventListener("input", () => { $("eps-range").value = $("eps").value; liveRun(); });
-$("eps-range").addEventListener("input", () => { $("eps").value = $("eps-range").value; liveRun(); });
-for (const id of ["lo", "hi"]) $(id).addEventListener("input", () => { setEps(parseFloat($("eps").value)); renderCentre(); liveRun(); });
+$("eps").addEventListener("input", () => { $("eps-range").value = $("eps").value; renderOut(); liveRun(); });
+$("eps-range").addEventListener("input", () => { $("eps").value = $("eps-range").value; renderOut(); liveRun(); });
+for (const el of document.querySelectorAll('input[name="mode"]')) el.addEventListener("change", () => { setMode(el.value); liveRun(); });
+for (const id of ["lo", "hi"]) $(id).addEventListener("input", () => { setEps(num("eps")); renderCentre(); liveRun(); });
 $("domains").addEventListener("change", liveRun);
 $("samples").addEventListener("change", liveRun);
+$("sampling").addEventListener("change", () => { $("samples").disabled = !$("sampling").checked; liveRun(); });
 $("run").onclick = () => run(true);
 $("verdicts").onclick = () => select({ kind: "check" });
 $("first").onclick = () => { stop(); goto(0); };
