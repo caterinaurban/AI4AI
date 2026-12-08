@@ -1,9 +1,7 @@
 from enum import Enum
 
-import keras
-
-from abstract_domains.abstract_domain import AbstractDomain
-from frontend.mirror import Mirror, NAP
+from ..abstract_domains.abstract_domain import AbstractDomain
+from ..frontend.mirror import Mirror, NAP
 
 
 class Outcome(Enum):
@@ -47,6 +45,7 @@ def verify(nn, precondition, postcondition, nap: NAP = None):
         return Outcome.Verified
     # else:
     #     # find counter-example
+    #     import keras
     #     model = keras.models.load_model('../models/wdbc/model.h5')
     #     choices = [final.bounds[ipt] for ipt in nn.inputs]
     #     import numpy as np

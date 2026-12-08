@@ -2,10 +2,10 @@ import math
 from math import inf
 from typing import List, Type
 
-from abstract_domains.abstract_domain import AbstractDomain, colors
-from abstract_domains.deeppoly_domain import DeepPolyDomain
-from abstract_domains.symbolic_domain import SymbolicDomain
-from frontend.mirror import NAP
+from .abstract_domain import AbstractDomain, colors
+from .deeppoly_domain import DeepPolyDomain
+from .symbolic_domain import SymbolicDomain
+from ..frontend.mirror import NAP
 
 
 class ProductDomain(AbstractDomain):

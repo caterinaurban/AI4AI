@@ -1,0 +1,1140 @@
+<title>AI4AI</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Spectral:ital,wght@1,600&display=swap">
+<style>
+/* Layout: a three-pane workbench (problem | network graph + replay | neuron details),
+   stacking on small screens. Same tokens as PyFuncTion and Pollicino. */
+:root {
+  --bg: #f3f5f8;
+  --panel: #ffffff;
+  --ink: #18202c;
+  --muted: #5b6676;
+  --line: #d6dce5;
+  --soft: #e9edf3;
+  --accent: #2c5aa0;
+  --accent-ink: #ffffff;
+  --accent-soft: #dfe8f6;
+  --ok: #217a45; --ok-soft: #dcf0e3;
+  --warn: #9a6400; --warn-soft: #f7ebd0;
+  --bad: #b23a3a; --bad-soft: #f6dddd;
+  --bot: #8c95a3;
+  --top: #c98a12;
+  --ordc: #7a55b8;
+  --c1: #3b7bd4; --c2: #2a9d7c; --c3: #d1683a; --c4: #b54d8f;
+  --c5: #6d8a1f; --c6: #8a63d2; --c7: #c4952a; --c8: #2f8fb0;
+  --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-brand: "Spectral", Georgia, "Times New Roman", serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11151c; --panel: #181e27; --ink: #e3e8ef; --muted: #98a3b3; --line: #2c3542; --soft: #222a35;
+    --accent: #7ea8ec; --accent-ink: #0f1520; --accent-soft: #233552;
+    --ok: #6fcf97; --ok-soft: #173826; --warn: #e3b55a; --warn-soft: #3a2d12; --bad: #ef8a8a; --bad-soft: #3d1d1d;
+    --bot: #6f7988; --top: #d9a13a; --ordc: #a98ae0;
+    --c1: #6aa2ee; --c2: #4cc3a0; --c3: #ec8a5c; --c4: #dc78b6; --c5: #9fbf45; --c6: #a988ee; --c7: #e2b552; --c8: #57b6d6;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11151c; --panel: #181e27; --ink: #e3e8ef; --muted: #98a3b3; --line: #2c3542; --soft: #222a35;
+  --accent: #7ea8ec; --accent-ink: #0f1520; --accent-soft: #233552;
+  --ok: #6fcf97; --ok-soft: #173826; --warn: #e3b55a; --warn-soft: #3a2d12; --bad: #ef8a8a; --bad-soft: #3d1d1d;
+  --bot: #6f7988; --top: #d9a13a; --ordc: #a98ae0;
+  --c1: #6aa2ee; --c2: #4cc3a0; --c3: #ec8a5c; --c4: #dc78b6; --c5: #9fbf45; --c6: #a988ee; --c7: #e2b552; --c8: #57b6d6;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.45 var(--font-ui); }
+* { box-sizing: border-box; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.app { height: 100%; display: flex; flex-direction: column; gap: 12px;
+  padding-block: 12px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.bar { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.brand { font: italic 600 26px/1 var(--font-brand); letter-spacing: 0.01em; }
+.brand-sub { color: var(--muted); font-size: 13px; }
+.status { margin-left: auto; color: var(--muted); font-size: 13px; }
+.status.busy::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent); margin-right: 8px; animation: pulse 1s infinite alternate; }
+@keyframes pulse { from { opacity: 0.25; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .status.busy::before { animation: none; } }
+
+:root { --d-box: var(--c4); --d-symbolic: var(--c2); --d-deeppoly: var(--c1); --d-product: var(--c6);
+  --active: var(--ok); --inactive: var(--bot); --unstable: var(--warn); }
+
+.grid { flex: 1; min-height: 0; display: grid; gap: 12px;
+  grid-template-columns: minmax(250px, 0.75fr) minmax(0, 2.2fr) minmax(320px, 1.05fr); }
+.pane { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-width: 0; min-height: 0;
+  display: flex; flex-direction: column; overflow: hidden; }
+.pane-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.pane-head h2 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.pane-body { padding: 12px; overflow: auto; min-height: 0; flex: 1; display: flex; flex-direction: column; gap: 12px; }
+.pane-body > * { flex-shrink: 0; }
+h3 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+/* problem */
+#example, #row { flex: 1; min-width: 0; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); }
+#source { height: 180px; min-height: 80px; width: 100%; resize: vertical; border: 1px solid var(--line); border-radius: 4px;
+  background: var(--bg); padding: 8px; font: 12px/1.45 var(--font-mono); white-space: pre; overflow: auto; flex-shrink: 0; }
+.opts { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; font-size: 13px; }
+.opts label, .opts .lbl { color: var(--muted); }
+.opts input[type=number], .opts select { width: 100%; padding: 3px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel);
+  font-variant-numeric: tabular-nums; }
+.pair { display: flex; gap: 6px; align-items: center; }
+.pair input { min-width: 0; }
+.eps-row { display: flex; gap: 8px; align-items: center; }
+.eps-row input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); }
+.eps-row input[type=number] { width: 5.5em; flex: none; }
+#centre { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; font-size: 12.5px; }
+#centre label { font-family: var(--font-mono); color: var(--muted); }
+#centre input { width: 100%; padding: 2px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); font-variant-numeric: tabular-nums; }
+.checks { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.checks label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.run-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.btn { border: 1px solid var(--line); background: var(--panel); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+.btn:hover { background: var(--soft); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn.on { background: var(--accent-soft); border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; padding: 6px 16px; }
+.btn.primary:hover { filter: brightness(1.08); }
+.hint { color: var(--muted); font-size: 12px; }
+.error { color: var(--bad); white-space: pre-wrap; font-family: var(--font-mono); font-size: 12px; }
+
+/* network */
+.net-pane .pane-body { padding: 0; gap: 0; }
+.verdicts { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line);
+  cursor: pointer; }
+.verdicts:hover { background: var(--soft); }
+.pill { display: inline-flex; gap: 6px; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
+.pill b { font-weight: 600; letter-spacing: 0.04em; }
+.pill.VERIFIED { background: var(--ok-soft); color: var(--ok); }
+.pill.UNKNOWN { background: var(--warn-soft); color: var(--warn); }
+.pill.INFEASIBLE, .pill.FALSIFIED { background: var(--bad-soft); color: var(--bad); }
+.pill.SAFE { background: var(--soft); color: var(--muted); }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.toolbar .btn { padding: 2px 8px; font-size: 12.5px; }
+.toolbar .sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 4px; }
+.stepper .btn { font-family: var(--font-mono); }
+#slider { flex: 1; min-width: 80px; accent-color: var(--accent); }
+#stepno { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; min-width: 56px; text-align: right; }
+.canvas { flex: 1; min-height: 300px; position: relative; background: var(--bg); overflow: hidden; }
+#net { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; user-select: none; }
+#net.dragging { cursor: grabbing; }
+.caption { padding: 8px 12px; border-top: 1px solid var(--line); font-size: 13px; min-height: 52px; }
+.caption .t { font-weight: 600; }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); align-items: center; padding: 6px 12px;
+  border-top: 1px solid var(--line); }
+.sw { display: inline-block; width: 14px; height: 8px; border-radius: 2px; vertical-align: 0; margin-right: 4px; }
+.empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 13px; text-align: center; padding: 20px; }
+
+svg text { font-family: var(--font-mono); }
+.node { cursor: pointer; }
+.node .card { fill: var(--panel); stroke: var(--line); stroke-width: 1; }
+.node:hover .card { stroke: var(--muted); }
+.node.cur .card { stroke: var(--accent); stroke-width: 1.6; }
+.node.sel .card { stroke: var(--ink); stroke-width: 2.2; }
+.node .name { font-size: 11.5px; font-weight: 600; fill: var(--ink); }
+.node .bias { font-size: 9.5px; fill: var(--muted); }
+.node .sec { font-size: 8.5px; fill: var(--muted); letter-spacing: 0.04em; }
+.node .tag { font-size: 9px; font-weight: 600; }
+.node .val { font-size: 9.5px; fill: var(--ink); font-variant-numeric: tabular-nums; }
+.node .val.dim { fill: var(--muted); }
+.track { fill: var(--soft); }
+.zero { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 2; }
+.edge { fill: none; }
+.wlab { font-size: 9.5px; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+.col-title { font-size: 11px; fill: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; font-family: var(--font-ui) !important; }
+.col-title.cur { fill: var(--accent); font-weight: 600; }
+
+/* details */
+.view-title { font-family: var(--font-mono); font-size: 14px; font-weight: 600; }
+.view-ctx { color: var(--muted); font-size: 12px; }
+.eq { font: 12.5px/1.5 var(--font-mono); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px;
+  overflow-x: auto; white-space: pre-wrap; }
+.figure { border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }
+.figure svg { display: block; width: 100%; height: auto; }
+table.t { border-collapse: collapse; width: 100%; font-size: 12px; }
+table.t th { text-align: left; color: var(--muted); font-weight: 500; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase;
+  border-bottom: 1px solid var(--line); padding: 4px 6px; }
+table.t td { border-bottom: 1px solid var(--soft); padding: 4px 6px; font-family: var(--font-mono); vertical-align: top; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.t td.n { font-family: var(--font-ui); white-space: nowrap; }
+.st { font-family: var(--font-ui); font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 3px; }
+.st.a { color: var(--active); background: var(--ok-soft); }
+.st.i { color: var(--muted); background: var(--soft); }
+.st.u { color: var(--unstable); background: var(--warn-soft); }
+.stored { display: flex; flex-direction: column; gap: 8px; }
+.stored .dom { border-left: 3px solid var(--line); padding-left: 8px; }
+.stored .dom h4 { margin: 0 0 3px; font-size: 12px; font-weight: 600; }
+.stored .ln { font: 12px/1.5 var(--font-mono); overflow-wrap: anywhere; }
+.stored .ln .k { color: var(--muted); font-family: var(--font-ui); font-size: 11px; display: inline-block; min-width: 54px; }
+.note { font-size: 12px; color: var(--muted); }
+.note b { color: var(--ink); font-weight: 600; }
+a.lnk { color: var(--accent); cursor: pointer; text-decoration: underline; }
+
+@media (max-width: 1200px) {
+  html, body { height: auto; }
+  .app { height: auto; }
+  .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); flex: none; }
+  .net-pane { grid-column: 1 / -1; grid-row: 1; height: 78vh; }
+  .pane { overflow: visible; }
+}
+@media (max-width: 760px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+
+<div class="app">
+  <header class="bar">
+    <span class="brand">AI4AI</span>
+    <span class="brand-sub">abstract interpretation of neural networks: local robustness</span>
+    <span class="status" id="status" role="status"></span>
+    <button class="btn" id="theme" type="button"></button>
+  </header>
+
+  <main class="grid">
+    <section class="pane" aria-label="Network and property">
+      <div class="pane-head">
+        <h2>Network</h2>
+        <select id="example" aria-label="Example networks"></select>
+      </div>
+      <div class="pane-body">
+        <textarea id="source" spellcheck="false" aria-label="Network" placeholder="x10 = 1*x00 + 1*x01 + 4.00
+x11 = 0.5*x00 + 0.5*x01 + 3.00
+#
+ReLU(x10)
+ReLU(x11)
+
+x20 = 2*x10 + 3*x11 + 0.00
+x21 = 1*x10 + (-1)*x11 + 0.00"></textarea>
+        <h3>Property: local robustness</h3>
+        <div class="opts">
+          <label for="row" id="row-label" hidden>test row</label>
+          <select id="row" hidden></select>
+          <span class="lbl">input domain</span>
+          <span class="pair"><input id="lo" type="number" step="0.1" value="0" aria-label="lower bound of the inputs">
+            <span class="hint">to</span><input id="hi" type="number" step="0.1" value="1" aria-label="upper bound of the inputs"></span>
+          <label for="eps">ε</label>
+          <span class="eps-row"><input id="eps-range" type="range" min="0" max="1" step="0.005" value="0.5" aria-label="ε slider">
+            <input id="eps" type="number" min="0" step="0.01" value="0.5"></span>
+        </div>
+        <div>
+          <div class="hint" style="margin-bottom: 4px">point (centre of the box)</div>
+          <div id="centre"></div>
+        </div>
+        <h3>Abstract domains</h3>
+        <div class="checks" id="domains">
+          <label><input type="checkbox" value="box" checked><span class="sw" style="background: var(--d-box)"></span>Box (intervals)</label>
+          <label><input type="checkbox" value="symbolic" checked><span class="sw" style="background: var(--d-symbolic)"></span>Symbolic</label>
+          <label><input type="checkbox" value="deeppoly" checked><span class="sw" style="background: var(--d-deeppoly)"></span>DeepPoly</label>
+          <label><input type="checkbox" value="product"><span class="sw" style="background: var(--d-product)"></span>Symbolic × DeepPoly</label>
+        </div>
+        <div class="opts">
+          <label for="samples">samples</label>
+          <input id="samples" type="number" min="0" max="5000" step="50" value="300" title="Random points of the box (plus its corners, up to 10 inputs) run through the network: the actual values, to compare with the abstraction">
+        </div>
+        <div class="run-row">
+          <button class="btn primary" id="run" disabled>Analyze</button>
+          <label class="hint"><input type="checkbox" id="live" checked> re-run on change</label>
+        </div>
+        <div class="error" id="error"></div>
+      </div>
+    </section>
+
+    <section class="pane net-pane" aria-label="Network graph">
+      <div class="pane-body">
+        <div class="verdicts" id="verdicts" title="Show the robustness check"><span class="hint">Pick a network and press Analyze.</span></div>
+        <div class="toolbar">
+          <span class="stepper" style="display: contents">
+            <button class="btn" id="first" title="First step (Home)" aria-label="First step">|◀</button>
+            <button class="btn" id="prev" title="Previous step (←)" aria-label="Previous step">◀</button>
+            <button class="btn" id="play" title="Play / pause (space)" aria-label="Play">▶︎ play</button>
+            <button class="btn" id="next" title="Next step (→)" aria-label="Next step">▶</button>
+            <button class="btn" id="last" title="Last step (End)" aria-label="Last step">▶|</button>
+          </span>
+          <input id="slider" type="range" min="0" max="0" value="0" aria-label="Step">
+          <span id="stepno"></span>
+          <span class="sep"></span>
+          <button class="btn on" id="t-weights" title="Weights on the edges">weights</button>
+          <button class="btn on" id="t-concrete" title="Actual values: the point (●) and the range of the samples (bar above the abstract bounds)">actual values</button>
+          <select id="t-detail" class="btn" aria-label="Node detail">
+            <option value="auto">nodes: auto</option><option value="full">nodes: detailed</option><option value="compact">nodes: compact</option>
+          </select>
+          <span class="sep"></span>
+          <button class="btn" id="z-out" title="Zoom out (−)">−</button>
+          <button class="btn" id="z-fit" title="Fit (0)">fit</button>
+          <button class="btn" id="z-in" title="Zoom in (+)">+</button>
+        </div>
+        <div class="canvas">
+          <svg id="net" role="img" aria-label="Neural network"></svg>
+          <div class="empty" id="empty">The network appears here: layers in columns, a node per neuron.<br>Drag to pan, scroll to zoom, click a neuron for its details.</div>
+        </div>
+        <div class="caption" id="caption"></div>
+        <div class="legend" id="legend">
+          <span><span class="sw" style="background: var(--active)"></span>active (l ≥ 0)</span>
+          <span><span class="sw" style="background: var(--inactive)"></span>inactive (u ≤ 0)</span>
+          <span><span class="sw" style="background: var(--unstable)"></span>unstable (l &lt; 0 &lt; u)</span>
+          <span><span class="sw" style="background: var(--accent)"></span>input / output</span>
+          <span><span class="sw" style="background: var(--ink); height: 2px; vertical-align: 3px"></span>samples: actual range, ● the point</span>
+          <span><span class="sw" style="background: var(--c1)"></span>positive weight</span>
+          <span><span class="sw" style="background: var(--bad)"></span>negative weight</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="pane" aria-label="Details">
+      <div class="pane-head" style="flex-direction: column; align-items: flex-start; gap: 2px;">
+        <div class="view-title" id="view-title">Details</div>
+        <div class="view-ctx" id="view-ctx">Click a neuron for its bounds, what each domain stores, and its ReLU relaxation; click the verdicts for the robustness check.</div>
+      </div>
+      <div class="pane-body" id="detail"></div>
+    </section>
+  </main>
+</div>
+
+<script id="examples" type="application/json">/*EXAMPLES*/[]</script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const SVGNS = "http://www.w3.org/2000/svg";
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const EXAMPLES = JSON.parse($("examples").textContent);
+const TAG = { box: "B", symbolic: "S", deeppoly: "DP", product: "S×DP" };
+const DCOL = { box: "var(--d-box)", symbolic: "var(--d-symbolic)", deeppoly: "var(--d-deeppoly)", product: "var(--d-product)" };
+const CLASSCOL = ["var(--c1)", "var(--c3)", "var(--c2)", "var(--c4)", "var(--c5)", "var(--c6)", "var(--c7)", "var(--c8)"];
+
+let res = null;       // the result of the last analysis
+let step = 0;         // the step of the replay shown
+let steps = [];       // the steps of the replay
+let sel = { kind: "check" };   // what the detail pane shows
+let lay = null;       // the layout of the graph
+let view = null;      // the viewBox of the graph
+let playing = null;
+const show = { weights: true, concrete: true, detail: "auto" };
+
+async function call(name, ...args) {
+  const r = await fetch("/api/" + name, { method: "POST", body: JSON.stringify(args) });
+  if (!r.ok) throw new Error(await r.text());
+  return r.text();
+}
+function setStatus(text, busy) { $("status").textContent = text; $("status").classList.toggle("busy", !!busy); }
+
+// ---------------------------------------------------------------- formatting
+
+function fmt(x) {
+  if (x === null || x === undefined || Number.isNaN(x)) return "–";
+  if (Math.abs(x) < 5e-10) return "0";
+  const a = Math.abs(x);
+  const d = a >= 100 ? 1 : a >= 10 ? 2 : 3;
+  return String(parseFloat(x.toFixed(d))).replace("-", "−");
+}
+const itv = (b) => b ? "[" + fmt(b[0]) + ", " + fmt(b[1]) + "]" : "–";
+function expr(e) {
+  if (!e) return "–";
+  let s = "";
+  for (const [v, c] of e.terms) {
+    const a = Math.abs(c), sign = c < 0 ? "−" : "+";
+    const t = (Math.abs(a - 1) < 1e-12 ? "" : fmt(a) + "·") + v;
+    s += s ? " " + sign + " " + t : (c < 0 ? "−" : "") + t;
+  }
+  if (Math.abs(e.const) > 5e-10 || !s) s += s ? " " + (e.const < 0 ? "−" : "+") + " " + fmt(Math.abs(e.const)) : fmt(e.const);
+  return s;
+}
+const statusOf = (f) => f === 1 ? "a" : f === -1 ? "i" : f === 0 ? "u" : null;
+const STATUS_NAME = { a: "active", i: "inactive", u: "unstable" };
+const STATUS_COL = { a: "var(--active)", i: "var(--inactive)", u: "var(--unstable)" };
+
+// ---------------------------------------------------------------- theme
+
+const THEME_KEY = "ai4ai-theme";
+function isDark() {
+  const t = document.documentElement.dataset.theme;
+  return t ? t === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
+function themeLabel() { $("theme").textContent = isDark() ? "☀︎ Light background" : "☾ Dark background"; }
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem(THEME_KEY, t); } catch (e) { /* not remembered */ }
+  themeLabel();
+}
+try { const t = localStorage.getItem(THEME_KEY); if (t) document.documentElement.dataset.theme = t; } catch (e) { /* system */ }
+themeLabel();
+$("theme").onclick = () => setTheme(isDark() ? "light" : "dark");
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeLabel);
+
+// ---------------------------------------------------------------- the problem
+
+// the inputs of a network, as frontend/python2mirror.py finds them: used but never assigned
+function inputsOf(src) {
+  const assigned = new Set(), used = new Set();
+  for (let line of src.split("\n")) {
+    line = line.trim();
+    if (!line || line.startsWith("#") || /^(ReLU|Sigmoid)\(/.test(line)) continue;
+    const m = line.match(/^([^=\s]+)\s*=(.*)$/);
+    if (!m) continue;
+    assigned.add(m[1]);
+    for (const t of m[2].matchAll(/\*\s*([A-Za-z_]\w*)/g)) used.add(t[1]);
+  }
+  return [...used].filter((v) => !assigned.has(v)).sort();
+}
+
+let centreVals = {};
+function renderCentre() {
+  const ins = inputsOf($("source").value);
+  const lo = parseFloat($("lo").value), hi = parseFloat($("hi").value);
+  const mid = (lo + hi) / 2;
+  let h = "";
+  for (const v of ins) {
+    const val = v in centreVals ? centreVals[v] : mid;
+    h += '<label for="c-' + esc(v) + '">' + esc(v) + '</label><input id="c-' + esc(v) + '" data-v="' + esc(v) +
+      '" type="number" step="0.05" value="' + val + '">';
+  }
+  $("centre").innerHTML = h || '<span class="hint" style="grid-column: 1 / -1">no input found</span>';
+  for (const el of $("centre").querySelectorAll("input")) {
+    el.addEventListener("input", () => { centreVals[el.dataset.v] = parseFloat(el.value); liveRun(); });
+  }
+}
+
+// the view in the URL: #ex=mpri2&eps=0.5&sel=x21&step=3&domains=box,deeppoly (for links to a given view)
+const HASH = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+function boot() {
+  for (const [i, ex] of EXAMPLES.entries()) {
+    const o = document.createElement("option");
+    o.value = i; o.textContent = ex.name;
+    $("example").appendChild(o);
+  }
+  if (HASH.domains) for (const c of $("domains").querySelectorAll("input")) c.checked = HASH.domains.split(",").includes(c.value);
+  if (HASH.sel) sel = { kind: "neuron", v: HASH.sel };
+  const named = EXAMPLES.findIndex((e) => e.name === HASH.ex);
+  const first = named >= 0 ? named : EXAMPLES.findIndex((e) => e.name === "mpri1");
+  $("run").disabled = false;
+  setStatus("Ready.", false);
+  loadExample(first >= 0 ? first : 0);
+}
+
+function loadExample(i) {
+  const ex = EXAMPLES[i];
+  if (!ex) return;
+  $("example").value = i;
+  $("source").value = ex.source.trim() + "\n";
+  centreVals = {};
+  const rows = !!ex.rows;
+  $("row").hidden = $("row-label").hidden = !rows;
+  $("lo").value = 0; $("hi").value = 1;
+  setEps(rows ? 0.05 : 0.5);
+  if (rows) {
+    $("row").innerHTML = ex.rows.map((r, k) => '<option value="' + k + '">row ' + k +
+      (ex.labels ? " (label " + ex.labels[k] + ")" : "") + "</option>").join("");
+    loadRow(0);
+  }
+  if (HASH.eps && !loadExample.done) setEps(parseFloat(HASH.eps));
+  renderCentre();
+  if (loadExample.done) sel = { kind: "check" };
+  run(true).then(() => {
+    if (!loadExample.done && HASH.step && res) goto(parseInt(HASH.step, 10) - 1);
+    loadExample.done = true;
+  });
+}
+function loadRow(k) {
+  const ex = EXAMPLES[$("example").value];
+  const ins = inputsOf($("source").value);
+  centreVals = {};
+  ins.forEach((v, j) => { centreVals[v] = parseFloat(ex.rows[k][j].toFixed(6)); });
+  renderCentre();
+}
+function setEps(e) {
+  $("eps").value = e;
+  const hi = parseFloat($("hi").value) - parseFloat($("lo").value);
+  $("eps-range").max = hi > 0 ? hi : 1;
+  $("eps-range").value = e;
+}
+
+function options() {
+  const centre = {};
+  for (const el of $("centre").querySelectorAll("input")) centre[el.dataset.v] = parseFloat(el.value);
+  return {
+    box: [parseFloat($("lo").value), parseFloat($("hi").value)],
+    epsilon: parseFloat($("eps").value),
+    center: centre,
+    domains: [...$("domains").querySelectorAll("input:checked")].map((e) => e.value),
+    samples: parseInt($("samples").value || "0", 10),
+  };
+}
+
+let runSeq = 0;
+async function run(resetView) {
+  const seq = ++runSeq;
+  $("error").textContent = "";
+  setStatus("Analyzing…", true);
+  const t0 = performance.now();
+  try {
+    const r = JSON.parse(await call("analyze", $("source").value, JSON.stringify(options())));
+    if (seq !== runSeq) return;
+    const sameNet = res && JSON.stringify(res.layers) === JSON.stringify(r.layers) && res.domains.join() === r.domains.join();
+    res = r;
+    buildSteps();
+    if (!sameNet || resetView) step = steps.length - 1;
+    step = Math.min(step, steps.length - 1);
+    if (sel.kind === "neuron" && !(sel.v in neuronLayer())) sel = { kind: "check" };
+    layout();
+    if (!sameNet || resetView || !view) fit();
+    render();
+    setStatus("Analyzed in " + Math.round(performance.now() - t0) + " ms.", false);
+  } catch (e) {
+    if (seq !== runSeq) return;
+    $("error").textContent = String(e.message || e);
+    setStatus("Error.", false);
+  }
+}
+let liveTimer = null;
+function liveRun() {
+  if (!$("live").checked || !res) return;
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(() => run(false), 120);
+}
+
+// ---------------------------------------------------------------- steps
+
+function buildSteps() {
+  const L = res.layers.length;
+  steps = [{ kind: "input" }];
+  for (let i = 0; i < L - 1; i++) { steps.push({ kind: "affine", layer: i }); steps.push({ kind: "relu", layer: i }); }
+  steps.push({ kind: "affine", layer: L - 1 });
+  steps.push({ kind: "check" });
+  $("slider").max = steps.length - 1;
+}
+const preStep = (i) => 1 + 2 * i;
+const postStep = (i) => 2 + 2 * i;
+function neuronLayer() {
+  const m = {};
+  for (const v of res.inputs) m[v] = -1;
+  res.layers.forEach((l, i) => l.vars.forEach((v) => { m[v] = i; }));
+  return m;
+}
+const isLast = (i) => i === res.layers.length - 1;
+const layerName = (i) => i < 0 ? "input" : isLast(i) ? "output" : "hidden " + (i + 1);
+
+function counts(key, i) {
+  const c = { a: 0, i: 0, u: 0 };
+  for (const v of res.layers[i].vars) { const s = statusOf(res.results[key].flag[v]); if (s) c[s]++; }
+  return c;
+}
+
+function captionOf(s) {
+  const D = res.domains;
+  if (s.kind === "input") {
+    return ['<span class="t">Input box.</span> Every input ranges over [cᵢ − ε, cᵢ + ε] ∩ [' + fmt(res.box[0]) + ", " + fmt(res.box[1]) +
+      "] with ε = " + fmt(res.epsilon) + ". All domains start from the same box."];
+  }
+  if (s.kind === "affine") {
+    const vs = res.layers[s.layer].vars;
+    const what = isLast(s.layer) ? "Output layer" : "Affine layer " + (s.layer + 1);
+    const per = { box: "interval arithmetic on the bounds",
+      symbolic: "substitutes the expressions of the previous layer (linear in the inputs, or in fresh variables)",
+      deeppoly: "back-substitutes the linear lower/upper bounds down to the inputs",
+      product: "runs both and keeps the tighter bounds" };
+    return ['<span class="t">' + what + ":</span> " + esc(vs.slice(0, 6).join(", ")) + (vs.length > 6 ? ", …" : "") +
+      " = weighted sums of the previous layer. " + D.map((k) => "<b>" + TAG[k] + "</b> " + per[k]).join("; ") + "."];
+  }
+  if (s.kind === "relu") {
+    const parts = D.map((k) => { const c = counts(k, s.layer); return "<b>" + TAG[k] + "</b> " + c.a + " active, " + c.i + " inactive, " +
+      '<span style="color: var(--unstable)">' + c.u + " unstable</span>"; });
+    return ['<span class="t">ReLU layer ' + (s.layer + 1) + ":</span> " + parts.join(" · ") +
+      ". Stable neurons are exact; an unstable one must be over-approximated (click it to see how)."];
+  }
+  const cls = res.clsvar;
+  return ['<span class="t">Robustness check:</span> the point is classified ' + esc(cls) + " (class " + res.cls + "). Verified iff " +
+    esc(cls) + " − y ≥ 0 for every other output y, over the whole box. " +
+    D.map((k) => "<b>" + TAG[k] + "</b> " + res.results[k].verdict.toLowerCase()).join(" · ") + "."];
+}
+
+// ---------------------------------------------------------------- layout of the graph
+
+function layout() {
+  const L = res.layers.length, K = res.domains.length;
+  const widest = Math.max(res.inputs.length, ...res.layers.map((l) => l.vars.length));
+  const full = show.detail === "full" || (show.detail === "auto" && widest <= 12);
+  const g = full
+    ? { full, W: K > 1 ? 222 : 200, gut: K > 1 ? 34 : 8, bar: 104, rowH: 13, head: 24, secT: 12, pad: 7, colGap: 96, vGap: 18 }
+    : { full, W: 120, gut: 8, bar: 104, rowH: 6, head: 16, secT: 4, pad: 5, colGap: 90, vGap: 10 };
+  const nodes = {};
+  const cols = [res.inputs].concat(res.layers.map((l) => l.vars));
+  const heights = cols.map((vs, c) => {
+    const li = c - 1;
+    const nsec = li < 0 || isLast(li) ? 1 : 2;
+    const rows = li < 0 ? 1 : K;
+    return g.head + nsec * (g.secT + rows * g.rowH + 3) + g.pad;
+  });
+  cols.forEach((vs, c) => {
+    const h = heights[c];
+    const total = vs.length * h + (vs.length - 1) * g.vGap;
+    vs.forEach((v, j) => {
+      const li = c - 1;
+      const x = c * (g.W + g.colGap), y = -total / 2 + j * (h + g.vGap);
+      const n = { v, li, x, y, h, secs: [] };
+      let sy = y + g.head;
+      const rows = li < 0 ? 1 : K;
+      const secNames = li < 0 ? ["input range"] : isLast(li) ? ["output value"] : ["pre-activation", "post-activation (ReLU)"];
+      for (const name of secNames) {
+        n.secs.push({ name, y: sy, rows });
+        sy += g.secT + rows * g.rowH + 3;
+      }
+      nodes[v] = n;
+    });
+  });
+  lay = { g, nodes, cols, heights };
+}
+
+function scaleOf(v, li) {
+  let lo = 0, hi = 0;
+  const add = (x) => { if (x !== null && x !== undefined && Number.isFinite(x)) { lo = Math.min(lo, x); hi = Math.max(hi, x); } };
+  if (li < 0) { add(res.ranges[v][0]); add(res.ranges[v][1]); }
+  else {
+    for (const k of res.domains) {
+      const r = res.results[k];
+      add(r.pre[v][0]); add(r.pre[v][1]);
+      if (r.post[v]) { add(r.post[v][0]); add(r.post[v][1]); }
+    }
+    add(res.concrete.smin[v]); add(res.concrete.smax[v]);
+  }
+  if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+  const p = (hi - lo) * 0.06;
+  return [lo - p, hi + p];
+}
+
+// ---------------------------------------------------------------- drawing the graph
+
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) if (attrs[k] !== undefined && attrs[k] !== null) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(s, attrs, parent) { const e = el("text", attrs, parent); e.textContent = s; return e; }
+
+function drawGraph() {
+  const svg = $("net");
+  svg.innerHTML = "";
+  $("empty").hidden = !!res;
+  if (!res) return;
+  const { g, nodes, cols } = lay;
+  const cur = steps[step];
+  const curLayer = cur.kind === "affine" || cur.kind === "relu" ? cur.layer : null;
+  const selV = sel.kind === "neuron" ? sel.v : null;
+
+  // column titles
+  cols.forEach((vs, c) => {
+    const li = c - 1;
+    const top = Math.min(...vs.map((v) => nodes[v].y));
+    const n = nodes[vs[0]];
+    txt(li < 0 ? "inputs" : isLast(li) ? "outputs" : "layer " + (li + 1), { x: n.x + g.W / 2, y: top - 12, "text-anchor": "middle",
+      class: "col-title" + (li === curLayer ? " cur" : "") }, svg);
+  });
+
+  // edges
+  const gE = el("g", {}, svg), gW = el("g", {}, svg);
+  res.layers.forEach((layer, li) => {
+    let maxw = 0;
+    for (const v of layer.vars) for (const [, c] of layer.eqs[v].terms) maxw = Math.max(maxw, Math.abs(c));
+    const nTerms = layer.vars.reduce((s, v) => s + layer.eqs[v].terms.length, 0);
+    layer.vars.forEach((v, j) => {
+      const t = nodes[v];
+      const ty = t.secs[0].y + (g.secT + t.secs[0].rows * g.rowH) / 2;
+      for (const [w, c] of layer.eqs[v].terms) {
+        const s = nodes[w];
+        if (!s) continue;
+        const ss = s.secs[s.secs.length - 1];
+        const sy = ss.y + (g.secT + ss.rows * g.rowH) / 2;
+        const x1 = s.x + g.W, x2 = t.x, dx = (x2 - x1) * 0.45;
+        const touches = selV === v || selV === w;
+        let op = selV ? (touches ? 0.9 : 0.08) : curLayer === li && cur.kind === "affine" ? 0.85 : step < preStep(li) ? 0.12 : 0.4;
+        const col = c >= 0 ? "var(--c1)" : "var(--bad)";
+        el("path", { d: "M" + x1 + "," + sy + " C" + (x1 + dx) + "," + sy + " " + (x2 - dx) + "," + ty + " " + x2 + "," + ty,
+          class: "edge", stroke: col, "stroke-width": (0.6 + 2.6 * Math.abs(c) / (maxw || 1)).toFixed(2), "stroke-opacity": op }, gE);
+        const label = show.weights && (touches || (!selV && (nTerms <= 48 || (curLayer === li && cur.kind === "affine"))));
+        if (label && op > 0.2) {
+          // along the edge, staggered by target so the labels of one source do not overlap
+          const f = 0.62 + 0.26 * (layer.vars.length > 1 ? j / (layer.vars.length - 1) : 0.5) - 0.13;
+          const bx = (u) => { const a = 1 - u; return a * a * a * x1 + 3 * a * a * u * (x1 + dx) + 3 * a * u * u * (x2 - dx) + u * u * u * x2; };
+          const by = (u) => { const a = 1 - u; return a * a * a * sy + 3 * a * a * u * sy + 3 * a * u * u * ty + u * u * u * ty; };
+          txt(fmt(c), { x: bx(f), y: by(f) + 3, "text-anchor": "middle", class: "wlab", fill: col }, gW);
+        }
+      }
+    });
+  });
+
+  // nodes
+  for (const v in nodes) drawNode(svg, nodes[v], curLayer);
+}
+
+function drawNode(svg, n, curLayer) {
+  const { g } = lay;
+  const { v, li, x, y, h } = n;
+  const gN = el("g", { class: "node" + (li === curLayer ? " cur" : "") + (sel.kind === "neuron" && sel.v === v ? " sel" : ""),
+    "data-v": v }, svg);
+  el("rect", { x, y, width: g.W, height: h, rx: 5, class: "card" }, gN);
+  const tt = el("title", {}, gN);
+  tt.textContent = v + " (" + layerName(li) + ") — click for details";
+  if (g.full) {
+    txt(v, { x: x + 8, y: y + 16, class: "name" }, gN);
+    if (li >= 0) {
+      const b = res.layers[li].eqs[v].const;
+      txt("bias " + fmt(b), { x: x + g.W - 8, y: y + 16, "text-anchor": "end", class: "bias" }, gN);
+    } else txt("● " + fmt(res.center[v]), { x: x + g.W - 8, y: y + 16, "text-anchor": "end", class: "bias" }, gN);
+  } else {
+    txt(v, { x: x + 6, y: y + 11, class: "name", style: "font-size: 9.5px" }, gN);
+  }
+  const [s0, s1] = scaleOf(v, li);
+  const bx0 = x + g.gut, bw = g.full ? g.bar : g.W - 2 * g.gut;
+  const X = (t) => bx0 + (t - s0) / (s1 - s0) * bw;
+  n.secs.forEach((sec, si) => {
+    const isPost = si === 1;
+    const visible = li < 0 || step >= (isPost ? postStep(li) : preStep(li));
+    if (g.full) txt(sec.name, { x: x + 8, y: sec.y + 9, class: "sec" }, gN);
+    const ry = sec.y + g.secT;
+    const secH = sec.rows * g.rowH;
+    // zero
+    if (s0 < 0 && s1 > 0) el("line", { x1: X(0), x2: X(0), y1: ry - 2, y2: ry + secH, class: "zero" }, gN);
+    // actual values: the range of the samples and the point
+    if (show.concrete && visible && li >= 0) {
+      const a = isPost ? res.concrete.pmin[v] : res.concrete.smin[v], b = isPost ? res.concrete.pmax[v] : res.concrete.smax[v];
+      const c = isPost ? res.concrete.post[v] : res.concrete.pre[v];
+      el("rect", { x: X(a), y: ry - 2.5, width: Math.max(1.5, X(b) - X(a)), height: 1.6, fill: "var(--ink)" }, gN);
+      el("circle", { cx: X(c), cy: ry - 1.7, r: g.full ? 2.3 : 1.6, fill: "var(--ink)" }, gN);
+    }
+    const keys = li < 0 ? [null] : res.domains;
+    keys.forEach((k, r) => {
+      const yy = ry + r * g.rowH;
+      const bh = g.full ? 7 : 4;
+      el("rect", { x: bx0, y: yy + 1, width: bw, height: bh, rx: 1.5, class: "track" }, gN);
+      let b = null, col = "var(--accent)";
+      if (k === null) b = res.ranges[v];
+      else {
+        const R = res.results[k];
+        b = isPost ? R.post[v] : R.pre[v];
+        const s = statusOf(R.flag[v]);
+        if (s && !isLast(li)) col = STATUS_COL[s];
+      }
+      if (g.full && k !== null && res.domains.length > 1) txt(TAG[k], { x: x + 8, y: yy + 8, class: "tag", fill: DCOL[k] }, gN);
+      if (visible && b) {
+        el("rect", { x: X(b[0]), y: yy + 1, width: Math.max(2, X(b[1]) - X(b[0])), height: bh, rx: 1.5, fill: col }, gN);
+        if (g.full) txt(itv(b), { x: bx0 + bw + 6, y: yy + 8, class: "val" }, gN);
+      } else if (g.full) txt("·", { x: bx0 + bw + 6, y: yy + 8, class: "val dim" }, gN);
+    });
+  });
+  gN.addEventListener("click", (ev) => { if (dragMoved) return; ev.stopPropagation(); select({ kind: "neuron", v }); });
+}
+
+// ---------------------------------------------------------------- pan and zoom
+
+function bbox() {
+  const { g, nodes } = lay;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const v in nodes) { const n = nodes[v]; x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x + g.W); y1 = Math.max(y1, n.y + n.h); }
+  return { x: x0 - 30, y: y0 - 36, w: x1 - x0 + 60, h: y1 - y0 + 60 };
+}
+function fit() { if (lay) { view = bbox(); applyView(); } }
+function applyView() { if (view) $("net").setAttribute("viewBox", [view.x, view.y, view.w, view.h].join(" ")); }
+function svgPoint(ev) {
+  const svg = $("net"), p = svg.createSVGPoint();
+  p.x = ev.clientX; p.y = ev.clientY;
+  return p.matrixTransform(svg.getScreenCTM().inverse());
+}
+function zoom(f, at) {
+  if (!view) return;
+  const c = at || { x: view.x + view.w / 2, y: view.y + view.h / 2 };
+  view = { x: c.x - (c.x - view.x) * f, y: c.y - (c.y - view.y) * f, w: view.w * f, h: view.h * f };
+  applyView();
+}
+let drag = null, dragMoved = false;
+$("net").addEventListener("pointerdown", (ev) => {
+  if (!view) return;
+  drag = { x: ev.clientX, y: ev.clientY, view: { ...view }, ctm: $("net").getScreenCTM() };
+  dragMoved = false;
+});
+window.addEventListener("pointermove", (ev) => {
+  if (!drag) return;
+  const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+  if (!dragMoved && Math.hypot(dx, dy) < 4) return;
+  if (!dragMoved) { dragMoved = true; $("net").classList.add("dragging"); }
+  view = { ...drag.view, x: drag.view.x - dx / drag.ctm.a, y: drag.view.y - dy / drag.ctm.d };
+  applyView();
+});
+window.addEventListener("pointerup", () => {
+  if (drag) { drag = null; $("net").classList.remove("dragging"); setTimeout(() => { dragMoved = false; }, 0); }
+});
+$("net").addEventListener("wheel", (ev) => { ev.preventDefault(); zoom(Math.exp(ev.deltaY * 0.0015), svgPoint(ev)); }, { passive: false });
+$("net").addEventListener("click", () => { if (!dragMoved && sel.kind === "neuron") select({ kind: "check" }); });
+$("z-in").onclick = () => zoom(1 / 1.3);
+$("z-out").onclick = () => zoom(1.3);
+$("z-fit").onclick = fit;
+
+// ---------------------------------------------------------------- verdicts, caption, stepper
+
+function drawVerdicts() {
+  if (!res) return;
+  const ce = res.concrete.counterexample;
+  let h = '<span class="hint">point → <b style="color: var(--ink)">' + esc(res.clsvar) + "</b> (class " + res.cls + ")</span>";
+  for (const k of res.domains) {
+    const R = res.results[k];
+    h += '<span class="pill ' + R.verdict + '"><span class="dot" style="background:' + DCOL[k] + '"></span>' + esc(R.label) +
+      " <b>" + R.verdict + "</b></span>";
+  }
+  h += ce ? '<span class="pill FALSIFIED">samples: <b>COUNTEREXAMPLE</b> → ' + esc(ce.output) + "</span>"
+    : '<span class="pill SAFE">samples: no counterexample in ' + res.concrete.count + " points</span>";
+  $("verdicts").innerHTML = h;
+}
+
+function renderStepper() {
+  $("slider").value = step;
+  $("stepno").textContent = res ? (step + 1) + " / " + steps.length : "";
+  $("caption").innerHTML = res ? captionOf(steps[step]).join("") : "";
+}
+
+function render() { drawVerdicts(); renderStepper(); drawGraph(); drawDetail(); }
+function goto(i) { if (!res) return; step = Math.max(0, Math.min(steps.length - 1, i)); renderStepper(); drawGraph(); if (sel.kind === "neuron") drawDetail(); }
+function stop() { clearInterval(playing); playing = null; $("play").textContent = "▶︎ play"; }
+function togglePlay() {
+  if (!res) return;
+  if (playing) return stop();
+  if (step >= steps.length - 1) goto(0);
+  $("play").textContent = "❚❚ pause";
+  playing = setInterval(() => { if (step >= steps.length - 1) stop(); else goto(step + 1); }, 1100);
+}
+function select(s) { sel = s; drawGraph(); drawDetail(); }
+
+// ---------------------------------------------------------------- details
+
+function plotFrame(W, H, M, xlo, xhi, ylo, yhi, xlab, ylab) {
+  const X = (x) => M.l + (x - xlo) / (xhi - xlo) * (W - M.l - M.r);
+  const Y = (y) => H - M.b - (y - ylo) / (yhi - ylo) * (H - M.t - M.b);
+  let s = "";
+  const ticks = (lo, hi) => { const st = Math.pow(10, Math.floor(Math.log10((hi - lo) / 4))); const m = (hi - lo) / st > 20 ? 5 : (hi - lo) / st > 8 ? 2 : 1;
+    const out = []; for (let t = Math.ceil(lo / (st * m)) * st * m; t <= hi + 1e-9; t += st * m) out.push(+t.toFixed(10)); return out; };
+  for (const t of ticks(xlo, xhi)) s += '<line x1="' + X(t) + '" x2="' + X(t) + '" y1="' + M.t + '" y2="' + (H - M.b) + '" stroke="var(--soft)"/>' +
+    '<text x="' + X(t) + '" y="' + (H - M.b + 13) + '" font-size="10" text-anchor="middle" fill="var(--muted)">' + fmt(t) + "</text>";
+  for (const t of ticks(ylo, yhi)) s += '<line x1="' + M.l + '" x2="' + (W - M.r) + '" y1="' + Y(t) + '" y2="' + Y(t) + '" stroke="var(--soft)"/>' +
+    '<text x="' + (M.l - 5) + '" y="' + (Y(t) + 3) + '" font-size="10" text-anchor="end" fill="var(--muted)">' + fmt(t) + "</text>";
+  s += '<rect x="' + M.l + '" y="' + M.t + '" width="' + (W - M.l - M.r) + '" height="' + (H - M.t - M.b) + '" fill="none" stroke="var(--line)"/>';
+  s += '<text x="' + (W - M.r) + '" y="' + (H - 4) + '" font-size="10.5" text-anchor="end" fill="var(--muted)">' + esc(xlab) + "</text>";
+  s += '<text x="' + (M.l + 4) + '" y="' + (M.t + 12) + '" font-size="10.5" fill="var(--muted)">' + esc(ylab) + "</text>";
+  return { s, X, Y };
+}
+
+// the ReLU of v and how each domain abstracts it, with the actual (pre, post) values of the samples
+function relaxPlot(v) {
+  const W = 360, H = 250, M = { l: 40, r: 12, t: 10, b: 28 };
+  let xl = 0, xu = 0, yl = 0, yu = 0;
+  for (const k of res.domains) {
+    const R = res.results[k];
+    xl = Math.min(xl, R.pre[v][0]); xu = Math.max(xu, R.pre[v][1]);
+    yl = Math.min(yl, R.post[v][0]); yu = Math.max(yu, R.post[v][1]);
+  }
+  xl = Math.min(xl, res.concrete.smin[v]); xu = Math.max(xu, res.concrete.smax[v]);
+  yu = Math.max(yu, xu, 0.1);
+  if (xu - xl < 1e-9) { xl -= 1; xu += 1; }
+  const px = (xu - xl) * 0.08, py = (yu - yl) * 0.08 || 0.1;
+  const F = plotFrame(W, H, M, xl - px, xu + px, yl - py, yu + py, "pre " + v, "post " + v);
+  const { X, Y } = F;
+  let s = F.s;
+  // the ReLU
+  s += '<polyline points="' + X(xl - px) + "," + Y(0) + " " + X(0) + "," + Y(0) + " " + X(xu + px) + "," + Y(Math.max(0, xu + px)) +
+    '" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-opacity="0.55"/>';
+  // the abstractions, widest first
+  const shapes = res.domains.map((k, idx) => {
+    const R = res.results[k], [l, u] = R.pre[v], f = R.flag[v];
+    const c = DCOL[k];
+    if (f !== 0) {
+      const pts = f === 1 ? [[l, l], [u, u]] : [[l, 0], [u, 0]];
+      return { area: 0, idx, svg: '<line x1="' + X(pts[0][0]) + '" y1="' + Y(pts[0][1]) + '" x2="' + X(pts[1][0]) + '" y2="' + Y(pts[1][1]) +
+        '" stroke="' + c + '" stroke-width="' + (9 - 2 * idx) + '" stroke-opacity="0.55" stroke-linecap="round"/>' };
+    }
+    let poly;
+    if (k === "box" || k === "symbolic") {
+      const [pl, pu] = R.post[v];
+      poly = [[l, pl], [u, pl], [u, pu], [l, pu]];
+    } else {
+      const lam = u <= -l ? 0 : 1;
+      poly = [[l, lam * l], [u, lam * u], [u, u], [l, 0]];
+    }
+    let a = 0;
+    for (let i = 0; i < poly.length; i++) { const p = poly[i], q = poly[(i + 1) % poly.length]; a += p[0] * q[1] - q[0] * p[1]; }
+    return { area: Math.abs(a), idx, svg: '<polygon points="' + poly.map((p) => X(p[0]) + "," + Y(p[1])).join(" ") + '" fill="' + c +
+      '" fill-opacity="0.13" stroke="' + c + '" stroke-width="1.8"' + (k === "symbolic" ? ' stroke-dasharray="5 3"' : "") + "/>" };
+  });
+  shapes.sort((a, b) => b.area - a.area || a.idx - b.idx);
+  s += shapes.map((x) => x.svg).join("");
+  for (const p of res.concrete.shown) s += '<circle cx="' + X(p.pre[v]) + '" cy="' + Y(p.post[v]) + '" r="1.8" fill="var(--ink)" fill-opacity="0.45"/>';
+  s += '<circle cx="' + X(res.concrete.pre[v]) + '" cy="' + Y(res.concrete.post[v]) + '" r="4" fill="var(--ink)" stroke="var(--panel)" stroke-width="1.5"/>';
+  return '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="ReLU relaxation">' + s + "</svg>";
+}
+
+function storedHTML(v, li) {
+  const hidden = !isLast(li);
+  let h = "";
+  for (const k of res.domains) {
+    const R = res.results[k], st = R.stored[v] || {}, f = R.flag[v];
+    let lines = "";
+    if (k === "box") {
+      lines += '<div class="ln"><span class="k">pre</span>' + esc(v) + " ∈ " + itv(R.pre[v]) + "</div>";
+      if (hidden) lines += '<div class="ln"><span class="k">post</span>' + esc(v) + " ∈ " + itv(R.post[v]) + "</div>";
+    }
+    if (st.symbolic) {
+      const pre = st.symbolic.pre;
+      lines += '<div class="ln"><span class="k">' + (k === "product" ? "S pre" : "pre") + "</span>" + esc(v) + " = " + esc(expr(pre)) + "</div>";
+      if (hidden) {
+        const post = st.symbolic.post;
+        lines += '<div class="ln"><span class="k">' + (k === "product" ? "S post" : "post") + "</span>" + (post
+          ? esc(v) + " = " + esc(expr(post)) + (f === -1 ? ' <span class="note">(inactive: 0)</span>' : "")
+          : '<span class="note">unstable: the expression is dropped, <b>' + esc(v) + "</b> becomes a fresh variable in " + itv(R.post[v]) + "</span>") + "</div>";
+      }
+    }
+    if (st.deeppoly) {
+      const p = k === "product" ? "DP " : "";
+      const one = (name, d) => '<div class="ln"><span class="k">' + p + name + "</span>" + esc(expr(d.lo)) + " ≤ " + esc(v) + " ≤ " + esc(expr(d.up)) + "</div>" +
+        '<div class="ln"><span class="k">  inputs</span>' + esc(expr(d.lo_in)) + " ≤ " + esc(v) + " ≤ " + esc(expr(d.up_in)) + "</div>";
+      lines += one("pre", st.deeppoly.pre);
+      if (hidden && st.deeppoly.post) lines += one("post", st.deeppoly.post);
+    }
+    if (k !== "box") {
+      lines += '<div class="ln"><span class="k">bounds</span>' + "pre " + itv(R.pre[v]) + (hidden ? ", post " + itv(R.post[v]) : "") + "</div>";
+    }
+    h += '<div class="dom" style="border-left-color:' + DCOL[k] + '"><h4 style="color:' + DCOL[k] + '">' + esc(R.label) + "</h4>" + lines + "</div>";
+  }
+  return '<div class="stored">' + h + "</div>";
+}
+
+function neuronDetail(v) {
+  const li = neuronLayer()[v];
+  $("view-title").textContent = v;
+  if (li < 0) {
+    $("view-ctx").textContent = "input";
+    $("detail").innerHTML = '<div class="eq">' + esc(v) + " ∈ " + itv(res.ranges[v]) + "   (point " + fmt(res.center[v]) + ", ε = " + fmt(res.epsilon) + ")</div>" +
+      '<div class="note">Every domain starts from this interval.</div>';
+    return;
+  }
+  const hidden = !isLast(li);
+  $("view-ctx").textContent = layerName(li) + (hidden ? " · affine sum, then ReLU" : " · affine sum (no activation)");
+  const eq = res.layers[li].eqs[v];
+  let h = '<div class="eq">' + esc(v) + " = " + esc(expr(eq)) + (hidden ? "\n" + esc(v) + " = ReLU(" + esc(v) + ")" : "") + "</div>";
+  // the table of bounds
+  h += '<table class="t"><tr><th>domain</th><th>pre</th>' + (hidden ? "<th>post</th><th></th>" : "") + "</tr>";
+  for (const k of res.domains) {
+    const R = res.results[k], s = statusOf(R.flag[v]);
+    h += '<tr><td class="n"><span class="dot" style="background:' + DCOL[k] + '"></span> ' + esc(R.label) + "</td><td>" + itv(R.pre[v]) + "</td>" +
+      (hidden ? "<td>" + itv(R.post[v]) + '</td><td><span class="st ' + s + '">' + STATUS_NAME[s] + "</span></td>" : "") + "</tr>";
+  }
+  const C = res.concrete;
+  h += '<tr><td class="n">samples (actual)</td><td>' + itv([C.smin[v], C.smax[v]]) + "</td>" + (hidden ? "<td>" + itv([C.pmin[v], C.pmax[v]]) + "</td><td></td>" : "") + "</tr>";
+  h += '<tr><td class="n">the point</td><td>' + fmt(C.pre[v]) + "</td>" + (hidden ? "<td>" + fmt(C.post[v]) + "</td><td></td>" : "") + "</tr></table>";
+  if (hidden) {
+    h += "<h3>ReLU relaxation</h3><div class=\"figure\">" + relaxPlot(v) + "</div>";
+    h += '<div class="note">The black line is ReLU; dots are the samples, ● the point. A stable neuron is exact (a segment). ' +
+      "For an unstable one, <b>Box</b> and <b>Symbolic</b> keep the rectangle [l, u] × [0, u] (Symbolic, dashed, also forgets the expression), " +
+      "while <b>DeepPoly</b> keeps the upper line through (l, 0) and (u, u) and the lower bound 0 (if u ≤ −l) or " + esc(v) + " (otherwise).</div>";
+    const odd = res.domains.filter((k) => res.results[k].post[v][0] < -1e-12);
+    if (odd.length) h += '<div class="note"><b>Note:</b> the post-activation lower bound stored by ' + odd.map((k) => esc(res.results[k].label)).join(", ") +
+      " is negative (DeepPoly keeps the lower bound l when it picks the lower line " + esc(v) + " ≥ pre): sound, but looser than 0.</div>";
+  }
+  h += "<h3>What each domain stores</h3>" + storedHTML(v, li);
+  if (!hidden) h += '<div><a class="lnk" id="to-check">Robustness check →</a></div>';
+  $("detail").innerHTML = h;
+  const to = $("to-check");
+  if (to) to.onclick = () => select({ kind: "check" });
+}
+
+function marginsPlot() {
+  const C = res.concrete, others = res.outputs.filter((o) => o !== res.clsvar);
+  let lo = 0, hi = 0;
+  for (const o of others) {
+    for (const k of res.domains) { const m = res.results[k].margins[o]; lo = Math.min(lo, m[0]); hi = Math.max(hi, m[1]); }
+    lo = Math.min(lo, C.mmin[o]); hi = Math.max(hi, C.mmax[o]);
+  }
+  if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+  const pad = (hi - lo) * 0.05; lo -= pad; hi += pad;
+  const W = 360, L = 64, R = 92, rowH = 15, K = res.domains.length;
+  const H = others.length * ((K + 1) * rowH + 22) + 18;
+  const X = (x) => L + (x - lo) / (hi - lo) * (W - L - R);
+  let s = '<line x1="' + X(0) + '" x2="' + X(0) + '" y1="4" y2="' + (H - 14) + '" stroke="var(--ink)" stroke-dasharray="3 3"/>' +
+    '<text x="' + X(0) + '" y="' + (H - 3) + '" font-size="10" text-anchor="middle" fill="var(--muted)">0</text>';
+  let y = 6;
+  for (const o of others) {
+    s += '<text x="4" y="' + (y + 10) + '" font-size="11" font-weight="600" fill="var(--ink)">' + esc(res.clsvar) + " − " + esc(o) + "</text>";
+    y += 16;
+    const rows = res.domains.map((k) => [k, res.results[k].margins[o]]).concat([[null, [C.mmin[o], C.mmax[o]]]]);
+    for (const [k, m] of rows) {
+      const ok = m[0] >= 0;
+      const col = k === null ? "var(--ink)" : ok ? "var(--active)" : "var(--unstable)";
+      s += '<text x="10" y="' + (y + 9) + '" font-size="10" fill="' + (k ? DCOL[k] : "var(--muted)") + '">' + (k ? esc(TAG[k]) : "samples") + "</text>";
+      s += '<rect x="' + L + '" y="' + (y + 2) + '" width="' + (W - L - R) + '" height="8" rx="2" fill="var(--soft)"/>';
+      s += '<rect x="' + X(m[0]) + '" y="' + (y + 2) + '" width="' + Math.max(2, X(m[1]) - X(m[0])) + '" height="8" rx="2" fill="' + col + '"' +
+        (k === null ? ' fill-opacity="0.55"' : "") + "/>";
+      s += '<text x="' + (W - R + 6) + '" y="' + (y + 9) + '" font-size="9.5" fill="var(--muted)">' + itv(m) + "</text>";
+      y += rowH;
+    }
+    y += 6;
+  }
+  return '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Margins">' + s + "</svg>";
+}
+
+function inputPlot() {
+  const P = res.plots, C = res.concrete, [lo, hi] = res.box;
+  const W = 360, H = 300, M = { l: 40, r: 12, t: 10, b: 28 };
+  if (P.input2) {
+    const [a, b] = res.inputs;
+    const F = plotFrame(W, H, M, lo, hi, lo, hi, a, b);
+    const { X, Y } = F;
+    let s = "";
+    const N = P.input2.n, cw = (X(hi) - X(lo)) / N, ch = (Y(lo) - Y(hi)) / N;
+    P.input2.grid.forEach((row, r) => row.forEach((k, q) => {
+      s += '<rect x="' + (X(lo) + q * cw) + '" y="' + (Y(lo) - (r + 1) * ch) + '" width="' + (cw + 0.3) + '" height="' + (ch + 0.3) + '" fill="' +
+        CLASSCOL[k % 8] + '" fill-opacity="0.28"/>';
+    }));
+    s += F.s;
+    const rb = res.ranges;
+    s += '<rect x="' + X(rb[a][0]) + '" y="' + Y(rb[b][1]) + '" width="' + (X(rb[a][1]) - X(rb[a][0])) + '" height="' + (Y(rb[b][0]) - Y(rb[b][1])) +
+      '" fill="none" stroke="var(--ink)" stroke-width="1.8" stroke-dasharray="5 3"/>';
+    s += '<circle cx="' + X(res.center[a]) + '" cy="' + Y(res.center[b]) + '" r="4.5" fill="var(--ink)" stroke="var(--panel)" stroke-width="1.5"/>';
+    if (C.counterexample) {
+      const p = C.counterexample.x;
+      s += '<path d="M' + (X(p[a]) - 5) + "," + (Y(p[b]) - 5) + "l10,10m0,-10l-10,10" + '" stroke="var(--bad)" stroke-width="2.5"/>';
+    }
+    return '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Input space">' + s + "</svg>";
+  }
+  if (P.input1) {
+    const [a] = res.inputs;
+    let ylo = Infinity, yhi = -Infinity;
+    for (const o of res.outputs) for (const y of P.input1.y[o]) { ylo = Math.min(ylo, y); yhi = Math.max(yhi, y); }
+    if (yhi - ylo < 1e-9) { ylo -= 1; yhi += 1; }
+    const pad = (yhi - ylo) * 0.06;
+    const F = plotFrame(W, H, M, lo, hi, ylo - pad, yhi + pad, a, "outputs");
+    const { X, Y } = F;
+    let s = '<rect x="' + X(res.ranges[a][0]) + '" y="' + M.t + '" width="' + (X(res.ranges[a][1]) - X(res.ranges[a][0])) + '" height="' + (H - M.t - M.b) +
+      '" fill="var(--ink)" fill-opacity="0.07"/>' + F.s;
+    res.outputs.forEach((o, k) => {
+      s += '<polyline points="' + P.input1.x.map((x, i) => X(x) + "," + Y(P.input1.y[o][i])).join(" ") + '" fill="none" stroke="' + CLASSCOL[k % 8] +
+        '" stroke-width="2"/>';
+      const last = P.input1.x.length - 1;
+      s += '<text x="' + (X(P.input1.x[last]) - 4) + '" y="' + (Y(P.input1.y[o][last]) - 5) + '" font-size="10.5" text-anchor="end" fill="' + CLASSCOL[k % 8] + '">' + esc(o) + "</text>";
+    });
+    s += '<line x1="' + X(res.center[a]) + '" x2="' + X(res.center[a]) + '" y1="' + M.t + '" y2="' + (H - M.b) + '" stroke="var(--ink)" stroke-dasharray="3 3"/>';
+    return '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Outputs along the input">' + s + "</svg>";
+  }
+  return "";
+}
+
+function outputPlot() {
+  if (res.outputs.length !== 2) return "";
+  const [o0, o1] = res.outputs, C = res.concrete;
+  let lo = Infinity, hi = -Infinity;
+  const add = (x) => { lo = Math.min(lo, x); hi = Math.max(hi, x); };
+  for (const k of res.domains) for (const o of res.outputs) { add(res.results[k].pre[o][0]); add(res.results[k].pre[o][1]); }
+  for (const p of C.shown) { add(p.post[o0]); add(p.post[o1]); }
+  const pad = (hi - lo) * 0.06 || 1;
+  lo -= pad; hi += pad;
+  const W = 360, H = 320, M = { l: 40, r: 12, t: 10, b: 28 };
+  const F = plotFrame(W, H, M, lo, hi, lo, hi, o0, o1);
+  const { X, Y } = F;
+  // the region where the class of the point wins
+  const win = res.cls === 0 ? [[lo, lo], [hi, lo], [hi, hi]] : [[lo, lo], [lo, hi], [hi, hi]];
+  let s = '<polygon points="' + win.map((p) => X(p[0]) + "," + Y(p[1])).join(" ") + '" fill="var(--ok)" fill-opacity="0.08"/>' + F.s;
+  s += '<line x1="' + X(lo) + '" y1="' + Y(lo) + '" x2="' + X(hi) + '" y2="' + Y(hi) + '" stroke="var(--ink)" stroke-dasharray="4 3"/>';
+  res.domains.forEach((k, i) => {
+    const R = res.results[k], a = R.pre[o0], b = R.pre[o1];
+    s += '<rect x="' + X(a[0]) + '" y="' + Y(b[1]) + '" width="' + (X(a[1]) - X(a[0])) + '" height="' + (Y(b[0]) - Y(b[1])) + '" fill="none" stroke="' +
+      DCOL[k] + '" stroke-width="' + (2.4 - 0.3 * i) + '"' + (k === "symbolic" ? ' stroke-dasharray="5 3"' : "") + "/>";
+  });
+  for (const p of C.shown) s += '<circle cx="' + X(p.post[o0]) + '" cy="' + Y(p.post[o1]) + '" r="1.8" fill="var(--ink)" fill-opacity="0.5"/>';
+  s += '<circle cx="' + X(C.post[o0]) + '" cy="' + Y(C.post[o1]) + '" r="4" fill="var(--ink)" stroke="var(--panel)" stroke-width="1.5"/>';
+  return '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Output space">' + s + "</svg>";
+}
+
+function checkDetail() {
+  $("view-title").textContent = "Local robustness";
+  $("view-ctx").textContent = "for every x in the box, the network outputs " + res.clsvar + " (class " + res.cls + "), the class of the point";
+  const C = res.concrete;
+  let h = '<div class="note">Each domain bounds <b>' + esc(res.clsvar) + " − y</b> for every other output y, with its own representation " +
+    "(Symbolic and DeepPoly evaluate the difference directly, so they keep correlations that the separate output bounds lose). " +
+    "The property is <b>verified</b> when every lower bound is ≥ 0. The samples give the actual range: no sound domain can be tighter.</div>";
+  h += '<div class="figure">' + marginsPlot() + "</div>";
+  h += '<table class="t"><tr><th>domain</th><th>result</th></tr>';
+  for (const k of res.domains) {
+    const R = res.results[k];
+    h += '<tr><td class="n"><span class="dot" style="background:' + DCOL[k] + '"></span> ' + esc(R.label) + '</td><td><span class="pill ' + R.verdict + '"><b>' +
+      R.verdict + "</b></span></td></tr>";
+  }
+  h += "</table>";
+  if (C.counterexample) {
+    const ce = C.counterexample;
+    h += '<div class="note" style="color: var(--bad)"><b style="color: var(--bad)">Counterexample.</b> x = (' + res.inputs.map((v) => esc(v) + " = " + fmt(ce.x[v])).join(", ") +
+      ") is in the box and is classified " + esc(ce.output) + ": the network is <b style=\"color: var(--bad)\">not</b> robust here, so no sound domain can verify it.</div>";
+  } else {
+    h += '<div class="note">No counterexample among ' + C.count + " sampled points" + (res.inputs.length <= 10 ? " (including the corners of the box)" : "") +
+      ". An UNKNOWN result then comes from the over-approximation, or from a counterexample the samples miss.</div>";
+  }
+  const ip = inputPlot();
+  if (ip) {
+    h += "<h3>Input space</h3><div class=\"figure\">" + ip + "</div>";
+    h += res.plots.input2
+      ? '<div class="note">Colours: the class the network outputs (' + res.outputs.map((o, k) => '<span style="color:' + CLASSCOL[k % 8] + '">■</span> ' + esc(o)).join(", ") +
+        "). Dashed: the box around the point ●" + (C.counterexample ? "; ✕ the counterexample" : "") + ".</div>"
+      : '<div class="note">The outputs along the input; shaded: the box around the point (dashed line).</div>';
+  }
+  const op = outputPlot();
+  if (op) {
+    h += "<h3>Output space</h3><div class=\"figure\">" + op + "</div>";
+    h += '<div class="note">Dots: actual outputs of the samples. Rectangles: the output bounds of each domain. Above/below the diagonal decides the class ' +
+      "(green: the class of the point). A rectangle can cross the diagonal and the domain still verify: it checks the difference, not the rectangle.</div>";
+  }
+  $("detail").innerHTML = h;
+}
+
+function drawDetail() {
+  if (!res) { $("detail").innerHTML = ""; return; }
+  if (sel.kind === "neuron") neuronDetail(sel.v); else checkDetail();
+}
+
+// ---------------------------------------------------------------- events
+
+$("example").addEventListener("change", () => loadExample(Number($("example").value)));
+$("row").addEventListener("change", () => { loadRow(Number($("row").value)); liveRun(); });
+let srcTimer = null;
+$("source").addEventListener("input", () => { clearTimeout(srcTimer); srcTimer = setTimeout(() => { renderCentre(); liveRun(); }, 400); });
+$("eps").addEventListener("input", () => { $("eps-range").value = $("eps").value; liveRun(); });
+$("eps-range").addEventListener("input", () => { $("eps").value = $("eps-range").value; liveRun(); });
+for (const id of ["lo", "hi"]) $(id).addEventListener("input", () => { setEps(parseFloat($("eps").value)); renderCentre(); liveRun(); });
+$("domains").addEventListener("change", liveRun);
+$("samples").addEventListener("change", liveRun);
+$("run").onclick = () => run(true);
+$("verdicts").onclick = () => select({ kind: "check" });
+$("first").onclick = () => { stop(); goto(0); };
+$("prev").onclick = () => { stop(); goto(step - 1); };
+$("next").onclick = () => { stop(); goto(step + 1); };
+$("last").onclick = () => { stop(); goto(steps.length - 1); };
+$("play").onclick = togglePlay;
+$("slider").addEventListener("input", () => { stop(); goto(Number($("slider").value)); });
+$("t-weights").onclick = () => { show.weights = !show.weights; $("t-weights").classList.toggle("on", show.weights); drawGraph(); };
+$("t-concrete").onclick = () => { show.concrete = !show.concrete; $("t-concrete").classList.toggle("on", show.concrete); drawGraph(); };
+$("t-detail").addEventListener("change", () => { show.detail = $("t-detail").value; if (res) { layout(); fit(); drawGraph(); } });
+$("source").addEventListener("keydown", (ev) => { if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") { ev.preventDefault(); run(true); } });
+document.addEventListener("keydown", (ev) => {
+  const t = ev.target.tagName;
+  if (t === "INPUT" || t === "TEXTAREA" || t === "SELECT") return;
+  if (ev.key === "ArrowRight") { stop(); goto(step + 1); }
+  else if (ev.key === "ArrowLeft") { stop(); goto(step - 1); }
+  else if (ev.key === "Home") { stop(); goto(0); }
+  else if (ev.key === "End") { stop(); goto(steps.length - 1); }
+  else if (ev.key === " ") { ev.preventDefault(); togglePlay(); }
+  else if (ev.key === "+" || ev.key === "=") zoom(1 / 1.3);
+  else if (ev.key === "-") zoom(1.3);
+  else if (ev.key === "0") fit();
+  else if (ev.key === "Escape") select({ kind: "check" });
+  else return;
+});
+
+boot();
+</script>

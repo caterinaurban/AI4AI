@@ -6,7 +6,7 @@ from typing import Dict, Tuple
 
 from colorama import Fore, Style
 
-from frontend.mirror import NAP
+from ..frontend.mirror import NAP
 
 
 class Abstraction(Enum):

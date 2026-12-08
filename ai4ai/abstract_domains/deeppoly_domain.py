@@ -1,8 +1,8 @@
 from copy import deepcopy
 from typing import Dict, Tuple
 
-from abstract_domains.abstract_domain import AbstractDomain, colors
-from frontend.mirror import NAP
+from .abstract_domain import AbstractDomain, colors
+from ..frontend.mirror import NAP
 
 
 class DeepPolyDomain(AbstractDomain):

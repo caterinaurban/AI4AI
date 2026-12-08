@@ -20,32 +20,31 @@ Supported tasks:
   all       -- Run propagate + verify             [default]
 
 Usage examples:
-  python demo.py
-  python demo.py --model handcrafted --net mpri3 --epsilon 0.2 --domain interval
-  python demo.py --model bcw --row 2 --epsilon 0.05 --task verify
-  python demo.py --model handcrafted --epsilon 0.15 --task compare
-  python demo.py --model handcrafted --net mpri4 --input-min -1 --input-max 1
-  python demo.py --model handcrafted --range 0.2 0.8 --task propagate
-  python demo.py --model handcrafted --var-range x00 0.1 0.3 --var-range x01 0.4 0.9 --task propagate
-  python demo.py --model handcrafted --range 0.2 0.8 --point x00 0.3 --task all
+  python3 -m ai4ai.demo
+  python3 -m ai4ai.demo --model handcrafted --net mpri3 --epsilon 0.2 --domain interval
+  python3 -m ai4ai.demo --model bcw --row 2 --epsilon 0.05 --task verify
+  python3 -m ai4ai.demo --model handcrafted --epsilon 0.15 --task compare
+  python3 -m ai4ai.demo --model handcrafted --net mpri4 --input-min -1 --input-max 1
+  python3 -m ai4ai.demo --model handcrafted --range 0.2 0.8 --task propagate
+  python3 -m ai4ai.demo --model handcrafted --var-range x00 0.1 0.3 --var-range x01 0.4 0.9 --task propagate
+  python3 -m ai4ai.demo --model handcrafted --range 0.2 0.8 --point x00 0.3 --task all
 """
 
 import argparse
 import os
 import sys
 
-# ── path setup ────────────────────────────────────────────────────────────────
-ROOT = os.path.dirname(os.path.abspath(__file__))
-SRC  = os.path.join(ROOT, '')
-sys.path.insert(0, SRC)
+# ── paths ─────────────────────────────────────────────────────────────────────
+# the models are in models/, next to the package, in the repository
+SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-from abstract_domains.abstract_domain import AbstractDomain
-from abstract_domains.symbolic_domain  import SymbolicDomain
-from abstract_domains.deeppoly_domain  import DeepPolyDomain
-from abstract_domains.product_domain   import ProductDomain
-from engine.verify import bound, verify, Outcome
-from frontend.mirror import Activations
-from frontend.python2mirror import python2mirror
+from .abstract_domains.abstract_domain import AbstractDomain
+from .abstract_domains.symbolic_domain  import SymbolicDomain
+from .abstract_domains.deeppoly_domain  import DeepPolyDomain
+from .abstract_domains.product_domain   import ProductDomain
+from .engine.verify import bound, verify, Outcome
+from .frontend.mirror import Activations
+from .frontend.python2mirror import python2mirror
 
 # ── domain registry ───────────────────────────────────────────────────────────
 DOMAINS = {
@@ -111,7 +110,7 @@ def load_bcw(row: int = 0):
 def load_mnist(row: int = 0):
     """MNIST ONNX network + one row. Returns (mirror, center_point, label)."""
     import pandas as pd
-    from frontend.onnx2mirror import onnx2mirror
+    from .frontend.onnx2mirror import onnx2mirror
 
     mirror = onnx2mirror(os.path.join(SRC, 'models', 'mnist', 'mnist-net_256x2.onnx'))
 

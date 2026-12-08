@@ -3,8 +3,8 @@ import argparse
 import os
 import keras
 
-from frontend.keras2mirror import keras2mirror
-from frontend.mirror2python import mirror2python
+from .keras2mirror import keras2mirror
+from .mirror2python import mirror2python
 
 
 def main():

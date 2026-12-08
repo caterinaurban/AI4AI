@@ -1,4 +1,4 @@
-from frontend.mirror import Activations
+from .mirror import Activations
 
 
 def mirror2python(model, name='model'):

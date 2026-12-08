@@ -1,7 +1,7 @@
 import onnx
 import onnx.numpy_helper
 
-from frontend.mirror import Mirror, Activations
+from .mirror import Mirror, Activations
 
 
 def onnx2mirror(model_path: str) -> Mirror:

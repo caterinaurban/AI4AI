@@ -1,4 +1,4 @@
-from frontend.mirror import Mirror, Activations
+from .mirror import Mirror, Activations
 
 
 def keras2mirror(model) -> Mirror:
